@@ -208,7 +208,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
 
           <div>
             <label htmlFor="sanstha-select" className="text-sm font-semibold text-teal-900 block mb-2">
-              Select Sanstha
+              Community &amp; Organisation
             </label>
             <select
               id="sanstha-select"
@@ -216,7 +216,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               onChange={(e) => setSansthaId(e.target.value)}
               className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
             >
-              <option value="">No Sanstha — post to all</option>
+              <option value="">No Community — post to all</option>
               {sansthas.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.emoji} {s.name}

@@ -43,6 +43,27 @@ export default function AuthScreen() {
           },
         });
         if (signUpError) throw signUpError;
+
+        // Fallback: the database trigger normally creates the profile row, but
+        // if it missed (e.g. username collision), create it here so the new
+        // user is never left without a profile.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const newUser = sessionData.session?.user;
+        if (newUser) {
+          const { data: existing } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('id', newUser.id)
+            .maybeSingle();
+          if (!existing) {
+            const { error: insertError } = await supabase.from('profiles').insert({
+              id: newUser.id,
+              username: cleanUsername,
+              display_name: displayName.trim() || cleanUsername,
+            });
+            if (insertError) console.error('Profile fallback insert failed:', insertError.message);
+          }
+        }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),

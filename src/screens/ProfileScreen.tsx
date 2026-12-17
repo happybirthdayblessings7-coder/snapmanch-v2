@@ -215,7 +215,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                 Delete Account
               </button>
               <p className="text-[11px] text-slate-400 mt-1.5 text-center">
-                Permanently removes your profile, posts, stories, and sansthas.
+                Permanently removes your profile, posts, stories, and communities.
               </p>
             </div>
           </form>
@@ -224,7 +224,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
 
       {mySansthas.length > 0 && (
         <div className="px-4 py-3 border-t border-slate-100">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2.5">My Sansthas</p>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2.5">My Communities</p>
           <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
             {mySansthas.map((s) => (
               <div key={s.id} className="flex flex-col items-center gap-1 shrink-0 w-16">
@@ -309,7 +309,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
               <h3 className="text-base font-bold text-teal-900">Delete your account?</h3>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Are you sure? This will permanently delete your profile, posts, stories, and sansthas. This cannot be
+              Are you sure? This will permanently delete your profile, posts, stories, and communities. This cannot be
               undone.
             </p>
             <div className="flex gap-2 mt-5">

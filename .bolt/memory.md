@@ -2,30 +2,36 @@
 
 ## Product intent & audience
 
-- **SnapManch**: a social feed app with user profiles, posts, comments, stories, and follow relationships; includes "Sansthas" (likely community/organization entities).
-- Audience inferred: general social network users; currently empty user base (no sign-ups yet), so onboarding/auth is the first-touch experience.
+- **SnapManch**: social feed app with profiles, posts, comments, stories, follows, and "Communities & Organisations" (formerly called "Sansthas" — internal table/variable names still use the old term).
+- Audience: general social network users; empty user base means auth is the first-touch experience.
 
 ## Brand personality & voice
 
-- No explicit brand voice established yet.
-- App presented as a standard social platform; auth-first entry point (sign-in/sign-up screen is the initial view).
+- Standard social platform tone; no explicit brand voice established yet.
 
 ## Visual design & UX direction
 
-- Entry screen is auth (sign-in/sign-up); preview previously rendered blank due to crash — now loads correctly.
-- No explicit design system, colors, or typography decisions recorded yet.
+- Green/white SnapManch theme; mobile-first layout is an explicit constraint.
+- Terminology: all user-facing "Sanstha"/"New Sanstha" labels replaced with "Community & Organisation" / "New Community" / "Create Community" (button, modal, composer dropdown, profile "My Communities", empty-feed message, deletion warnings). Internal code identifiers retain legacy names by design.
+- Story/category bar: circular slots must not truncate labels; long labels like "New Community" wrap to two lines instead of clipping.
+- Empty feed state ("Your feed is empty") includes a "Create First Snap" quick-action button that opens the same creation flow as the center "+" button.
+- Modals and bottom navigation must work on both mobile and desktop viewports.
+- Search shows a clean "No users found" empty-state only when results are truly empty; errors are handled separately.
 
 ## Decisions, constraints & rationale
 
-- **Stack**: Vite + React frontend, Supabase backend (database + auth).
-- **Supabase connection details**: required as Vite env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) and now provided via a project `.env` file. Values are secret-adjacent — keep them in `.env`/secure storage only; never hardcode, commit, or paste them in chat/memory.
-- **Database schema** exists and is healthy: tables include `profiles`, `posts`, `comments`, `stories`, `follows`, plus Sanstha-related tables; row-level security rules are in place.
-- **Rationale for prior crash**: Supabase client was instantiated with missing env values, throwing an uncaught error at module load and blanking the render tree. Ensure any client-side service requiring env vars fails gracefully or validates config before app mount.
+- **Stack**: Vite + React frontend, Supabase backend (DB + auth). Supabase config comes from Vite env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) in a project `.env` — keep credentials in `.env`/secure storage only; never hardcode, commit, or paste them into chat/memory.
+- **Database schema**: tables include `profiles`, `posts`, `comments`, `stories`, `follows`, plus Community-related tables; RLS is in place.
+- **Stories query fix**: stories rows cannot join to `profiles` via a foreign key (stories reference `auth.users`); fetching profiles separately avoids the PostgREST 400 error that crashed rendering.
+- **Search**: case-insensitive via Supabase `.ilike` on both `full_name` and `username`; the logged-in user is intentionally included in their own search results so they can verify their profile.
+- **Signup profile fallback**: a client-side fallback ensures new sign-ups get a `profiles` row if the DB trigger misses.
+- Prior crash root cause remains relevant: validate Supabase env config before client instantiation; fail gracefully rather than blanking the render tree.
+- Verification practice: run build/typecheck after changes; note the UI itself can't be self-tested in this environment — user should smoke-test in preview (e.g., stories row loads, search behavior after test signup).
 - A `.bolt/prompt` may carry authoritative user instructions; none is currently in effect.
 
 ## Open questions & assumptions
 
-- Assumption: the public anon key is safe for client-side use (standard Supabase pattern) — RLS policies are the actual security boundary.
-- Unresolved: intended auth methods (email/password vs. OAuth), seed/demo content needs, and full product scope for Sansthas.
-- Unresolved: design/branding direction; no styling decisions captured yet.
-- Note: the platform injects DB credentials for server-side tooling but not into the dev shell — future DB debugging may need the same `.env` recovery path.
+- Assumption: the public anon key is safe client-side (standard Supabase pattern); RLS is the security boundary.
+- Unresolved: intended auth methods (email/password vs. OAuth), seed/demo content needs, full scope of Community entities.
+- Unresolved: deeper branding/design direction beyond the green/white theme; no typography or design-system decisions captured.
+- Assumed complete after this round: Sanstha renaming, search fixes, stories crash fix, empty-feed CTA — pending user preview confirmation.

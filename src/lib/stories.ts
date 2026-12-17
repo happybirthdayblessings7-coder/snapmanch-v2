@@ -48,12 +48,11 @@ export function useStories(currentUserId: string) {
 
   const load = useCallback(async () => {
     setLoading(true);
+    // stories.user_id references auth.users, not public.profiles, so the
+    // profile must be fetched separately rather than through an embedded join.
     const { data, error } = await supabase
       .from('stories')
-      .select(
-        `id, user_id, image_url, caption, created_at, expires_at,
-         profile:profiles(id, username, display_name, bio, avatar_color, created_at)`
-      )
+      .select('id, user_id, image_url, caption, created_at, expires_at')
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: true });
     if (error) {
@@ -63,7 +62,17 @@ export function useStories(currentUserId: string) {
       return;
     }
 
-    const rows = (data ?? []) as unknown as (Story & { profile: Profile | null })[];
+    const rows = (data ?? []) as unknown as Story[];
+    const userIds = [...new Set(rows.map((r) => r.user_id))];
+    const profilesById = new Map<string, Profile>();
+    if (userIds.length) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, username, display_name, bio, avatar_color, created_at')
+        .in('id', userIds);
+      for (const p of (profiles ?? []) as Profile[]) profilesById.set(p.id, p);
+    }
+
     const byUser = new Map<string, StoryGroup>();
     for (const row of rows) {
       const existing = byUser.get(row.user_id);
@@ -72,9 +81,10 @@ export function useStories(currentUserId: string) {
       } else {
         byUser.set(row.user_id, {
           userId: row.user_id,
-          username: row.profile?.username ?? 'unknown',
-          displayName: row.profile?.display_name ?? row.profile?.username ?? 'unknown',
-          avatarColor: row.profile?.avatar_color ?? 'from-teal-600 to-teal-800',
+          username: profilesById.get(row.user_id)?.username ?? 'unknown',
+          displayName:
+            profilesById.get(row.user_id)?.display_name ?? profilesById.get(row.user_id)?.username ?? 'unknown',
+          avatarColor: profilesById.get(row.user_id)?.avatar_color ?? 'from-teal-600 to-teal-800',
           stories: [row],
         });
       }

@@ -77,6 +77,7 @@ function Shell() {
               sansthas={sansthas}
               reloadKey={reloadKey}
               onSansthaCreated={loadSansthas}
+              onCreateClick={() => setShowCreate(true)}
               onOpenProfile={(userId) => {
                 setViewingUserId(userId);
                 setTab('profile');

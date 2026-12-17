@@ -41,7 +41,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
       setEmoji(EMOJIS[0]);
       setColor(COLORS[0]);
     } else {
-      setError('Could not create that Sanstha — the name may already exist.');
+      setError('Could not create that community — the name may already exist.');
     }
   }
 
@@ -56,7 +56,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
             <div className="w-16 h-16 rounded-full border-2 border-dashed border-slate-300 group-hover:border-teal-600 group-hover:bg-teal-50 transition flex items-center justify-center">
               <Plus className="w-6 h-6 text-slate-400 group-hover:text-teal-700 transition" />
             </div>
-            <span className="text-[11px] text-slate-600 max-w-[64px] truncate">New Sanstha</span>
+            <span className="text-[11px] text-slate-600 max-w-[76px] text-center leading-tight">New Community</span>
           </button>
 
           <button onClick={() => onSelect(null)} className="flex flex-col items-center gap-1.5 shrink-0">
@@ -94,7 +94,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-lg font-bold text-teal-900">Create a Sanstha</h2>
+              <h2 className="text-lg font-bold text-teal-900">New Community</h2>
               <button onClick={() => setShowModal(false)} className="p-1.5 rounded-full hover:bg-slate-100 transition">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
@@ -105,7 +105,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
                 <Avatar name={name || '?'} color={color} size="lg" />
                 <input
                   type="text"
-                  placeholder="Sanstha name (e.g. Street Photo Club)"
+                  placeholder="Community name (e.g. Street Photo Club)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -165,7 +165,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800 disabled:opacity-60"
               >
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-                Create Sanstha — free
+                Create Community — free
               </button>
             </form>
           </div>

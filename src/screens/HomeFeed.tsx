@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Search, X, UserX } from 'lucide-react';
+import { Loader2, Search, X, UserX, Camera } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { attachPostRelations, attachCommentProfiles } from '@/lib/posts';
 import { useAuth } from '@/context/AuthContext';
@@ -17,9 +17,10 @@ interface HomeFeedProps {
   onSansthaCreated: () => void;
   onOpenProfile: (userId: string) => void;
   onToast: (msg: string) => void;
+  onCreateClick: () => void;
 }
 
-export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpenProfile, onToast }: HomeFeedProps) {
+export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpenProfile, onToast, onCreateClick }: HomeFeedProps) {
   const { session, profile } = useAuth();
   const [filterId, setFilterId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -65,12 +66,17 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     }
     setSearching(true);
     const t = window.setTimeout(async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('id, username, display_name, avatar_color')
         .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
         .limit(12);
-      setResults((data ?? []) as PostAuthor[]);
+      if (error) {
+        console.error('Search failed:', error.message);
+        setResults([]);
+      } else {
+        setResults((data ?? []) as PostAuthor[]);
+      }
       setSearching(false);
     }, 250);
     return () => window.clearTimeout(t);
@@ -300,11 +306,20 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
             <div className="text-center py-20 px-6">
               <p className="text-4xl mb-3">{filterId ? '🪹' : '📷'}</p>
               <p className="text-base font-semibold text-teal-900">
-                {filterId ? 'No snaps in this Sanstha yet' : 'Your feed is empty'}
+                {filterId ? 'No snaps in this community yet' : 'Your feed is empty'}
               </p>
               <p className="text-sm text-slate-500 mt-1">
                 {filterId ? 'Be the first to post here.' : 'Tap the + button to share your first snap.'}
               </p>
+              {!filterId && onCreateClick && (
+                <button
+                  onClick={onCreateClick}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800"
+                >
+                  <Camera className="w-4 h-4" />
+                  Create First Snap
+                </button>
+              )}
             </div>
           ) : (
             <div>
