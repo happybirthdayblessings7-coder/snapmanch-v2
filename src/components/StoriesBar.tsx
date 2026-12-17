@@ -3,6 +3,7 @@ import { Plus, Loader2, X } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import StoryViewer from '@/components/StoryViewer';
 import { useStories, uploadStoryImage, createStory, type StoryGroup } from '@/lib/stories';
+import { useI18n } from '@/lib/i18n';
 
 interface StoriesBarProps {
   currentUserId: string;
@@ -12,6 +13,7 @@ interface StoriesBarProps {
 }
 
 export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, onToast }: StoriesBarProps) {
+  const { t } = useI18n();
   const { groups, loading, reload, deleteStory } = useStories(currentUserId);
   const [uploading, setUploading] = useState(false);
   const [viewerGroupIndex, setViewerGroupIndex] = useState<number | null>(null);
@@ -45,7 +47,7 @@ export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, 
       const url = await uploadStoryImage(pendingFile);
       await createStory(url, pendingCaption);
       await reload();
-      onToast('Story posted — visible for 24 hours');
+      onToast(t('storyPosted'));
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Could not post your story.');
     } finally {
@@ -112,7 +114,7 @@ export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, 
                 )}
               </label>
             </div>
-            <span className="text-[11px] text-slate-600 max-w-[64px] truncate">Your story</span>
+            <span className="text-[11px] text-slate-600 max-w-[64px] truncate">{t('yourStory')}</span>
           </div>
 
           {loading && (
@@ -139,7 +141,7 @@ export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-4 pt-5 pb-3">
-              <span className="text-sm font-semibold text-white">New story</span>
+              <span className="text-sm font-semibold text-white">{t('newStory')}</span>
               <button onClick={cancelPending} className="p-2 rounded-full text-white/90 hover:bg-white/10 transition" aria-label="Cancel story">
                 <X className="w-6 h-6" />
               </button>
@@ -152,7 +154,7 @@ export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, 
                 type="text"
                 value={pendingCaption}
                 onChange={(e) => setPendingCaption(e.target.value)}
-                placeholder="Add a short caption (optional)"
+                placeholder={t('addCaption')}
                 maxLength={100}
                 className="w-full rounded-full bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder:text-white/50 outline-none focus:border-white/40 transition"
               />
@@ -162,7 +164,7 @@ export default function StoriesBar({ currentUserId, currentUser, onOpenProfile, 
                 className="w-full flex items-center justify-center gap-2 rounded-full bg-teal-600 py-3 text-sm font-bold text-white shadow-lg transition active:scale-[0.98] hover:bg-teal-500 disabled:opacity-60"
               >
                 {posting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {posting ? 'Posting…' : 'Share Story'}
+                {posting ? t('posting') : t('shareStory')}
               </button>
             </div>
           </div>
