@@ -1,0 +1,132 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Home, Plus, User, Camera, Heart } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import AuthScreen from '@/screens/AuthScreen';
+import HomeFeed from '@/screens/HomeFeed';
+import CreatePostScreen from '@/screens/CreatePostScreen';
+import ProfileScreen from '@/screens/ProfileScreen';
+import type { Sanstha } from '@/lib/types';
+
+type Tab = 'home' | 'profile';
+
+function Shell() {
+  const { session, profile: myProfile, loading } = useAuth();
+  const [tab, setTab] = useState<Tab>('home');
+  const [viewingUserId, setViewingUserId] = useState<string | null>(null);
+  const [sansthas, setSansthas] = useState<Sanstha[]>([]);
+  const [showCreate, setShowCreate] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const loadSansthas = useCallback(async () => {
+    const { data } = await supabase.from('sansthas').select('*').order('created_at', { ascending: true });
+    if (data) setSansthas(data);
+  }, []);
+
+  useEffect(() => {
+    if (session) loadSansthas();
+  }, [session, loadSansthas]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <Heart className="w-10 h-10 text-teal-700 fill-teal-700 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!session) return <AuthScreen />;
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h1 className="text-xl font-bold bg-gradient-to-r from-teal-700 to-amber-600 bg-clip-text text-transparent tracking-tight">
+            SnapManch
+          </h1>
+          <div className="flex items-center gap-4">
+            <button onClick={() => showToast('No new notifications right now')} aria-label="Activity">
+              <Heart className="w-6 h-6 text-teal-900" />
+            </button>
+            <Camera className="w-6 h-6 text-teal-900" aria-hidden />
+          </div>
+        </div>
+      </header>
+
+      {showCreate ? (
+        <CreatePostScreen
+          sansthas={sansthas}
+          onClose={() => setShowCreate(false)}
+          onPosted={() => {
+            setShowCreate(false);
+            setReloadKey((k) => k + 1);
+            setTab('home');
+            showToast('Your post is live!');
+          }}
+        />
+      ) : (
+        <>
+          {tab === 'home' ? (
+            <HomeFeed
+              sansthas={sansthas}
+              reloadKey={reloadKey}
+              onSansthaCreated={loadSansthas}
+              onOpenProfile={(userId) => {
+                setViewingUserId(userId);
+                setTab('profile');
+              }}
+              onToast={showToast}
+            />
+          ) : (
+            <ProfileScreen viewingUserId={viewingUserId} onToast={showToast} />
+          )}
+
+          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200">
+            <div className="max-w-lg mx-auto flex items-center justify-around py-2.5">
+              <button onClick={() => setTab('home')} aria-label="Home" className="p-2 active:scale-90 transition">
+                <Home className={`w-6 h-6 ${tab === 'home' ? 'text-amber-600' : 'text-teal-900'}`} />
+              </button>
+              <button
+                onClick={() => setShowCreate(true)}
+                aria-label="Create post"
+                className="w-11 h-11 -mt-4 rounded-xl bg-teal-700 shadow-lg shadow-teal-700/30 flex items-center justify-center active:scale-95 transition hover:bg-teal-800"
+              >
+                <Plus className="w-6 h-6 text-white" />
+              </button>
+              <button
+                onClick={() => {
+                  setViewingUserId(null);
+                  setTab('profile');
+                }}
+                aria-label="Profile"
+                className="p-2 active:scale-90 transition"
+              >
+                <User className={`w-6 h-6 ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`} />
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-teal-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg animate-fade-in max-w-[90%] text-center">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Shell />
+    </AuthProvider>
+  );
+}

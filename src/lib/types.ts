@@ -1,0 +1,76 @@
+export interface Profile {
+  id: string;
+  username: string;
+  display_name: string | null;
+  bio: string | null;
+  avatar_color: string;
+  created_at: string;
+}
+
+export interface Sanstha {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  emoji: string;
+  color: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface SansthaWithStats extends Sanstha {
+  member_count: number;
+  post_count: number;
+  joined: boolean;
+}
+
+export interface PostAuthor {
+  id: string;
+  username: string;
+  display_name: string | null;
+  avatar_color: string;
+}
+
+export interface Post {
+  id: string;
+  user_id: string;
+  image_url: string | null;
+  caption: string | null;
+  sanstha_id: string | null;
+  created_at: string;
+  profile: PostAuthor | null;
+  sanstha: Sanstha | null;
+  post_likes: { user_id: string }[];
+  comments: { count: number }[];
+}
+
+export interface PostComment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  profile: PostAuthor | null;
+}
+
+export type NotificationKind = 'like' | 'comment' | 'follow';
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  actor: PostAuthor;
+  postId: string | null;
+  postImage: string | null;
+  postCaption: string | null;
+  commentBody: string | null;
+  createdAt: string;
+}
+
+export interface Ad {
+  id: number;
+  sponsor: string;
+  headline: string;
+  subline: string;
+  cta: string;
+  image: string;
+}

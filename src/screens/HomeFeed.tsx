@@ -1,0 +1,346 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Loader2, Search, X, UserX } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { attachPostRelations, attachCommentProfiles } from '@/lib/posts';
+import { useAuth } from '@/context/AuthContext';
+import SansthaBar from '@/components/SansthaBar';
+import StoriesBar from '@/components/StoriesBar';
+import PostCard from '@/components/PostCard';
+import CommentsModal from '@/components/CommentsModal';
+import Avatar from '@/components/Avatar';
+import type { Post, PostComment, Sanstha, PostAuthor } from '@/lib/types';
+import type { PostRow, CommentRow } from '@/lib/posts';
+
+interface HomeFeedProps {
+  sansthas: Sanstha[];
+  reloadKey: number;
+  onSansthaCreated: () => void;
+  onOpenProfile: (userId: string) => void;
+  onToast: (msg: string) => void;
+}
+
+export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpenProfile, onToast }: HomeFeedProps) {
+  const { session, profile } = useAuth();
+  const [filterId, setFilterId] = useState<string | null>(null);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [comments, setComments] = useState<Record<string, PostComment[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [openComments, setOpenComments] = useState<Post | null>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<PostAuthor[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const fetchPosts = useCallback(async () => {
+    setLoading(true);
+    let query = supabase
+      .from('posts')
+      .select(
+        `id, user_id, image_url, caption, sanstha_id, created_at,
+         post_likes(user_id),
+         comments(count)`
+      )
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (filterId) query = query.eq('sanstha_id', filterId);
+    const { data, error } = await query;
+    if (!error && data) {
+      setPosts(await attachPostRelations(data as unknown as PostRow[]));
+    } else if (error) {
+      console.error('Failed to load posts:', error.message);
+      setPosts([]);
+    }
+    setLoading(false);
+  }, [filterId]);
+
+  useEffect(() => {
+    fetchPosts();
+  }, [fetchPosts, reloadKey]);
+
+  useEffect(() => {
+    const q = query.trim().replace(/[%_,()]/g, '');
+    if (!q) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const t = window.setTimeout(async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, username, display_name, avatar_color')
+        .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
+        .limit(12);
+      setResults((data ?? []) as PostAuthor[]);
+      setSearching(false);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
+  const fetchComments = useCallback(async (postId: string) => {
+    const { data } = await supabase
+      .from('comments')
+      .select('id, post_id, user_id, body, created_at')
+      .eq('post_id', postId)
+      .order('created_at', { ascending: true });
+    if (data) {
+      const withProfiles = (await attachCommentProfiles(data as unknown as CommentRow[])) as unknown as PostComment[];
+      setComments((prev) => ({ ...prev, [postId]: withProfiles }));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (openComments) fetchComments(openComments.id);
+  }, [openComments, fetchComments]);
+
+  const toggleLike = useCallback(
+    async (postId: string, currentlyLiked: boolean) => {
+      const userId = session?.user.id;
+      if (!userId) return;
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                post_likes: currentlyLiked
+                  ? p.post_likes.filter((l) => l.user_id !== userId)
+                  : [...p.post_likes, { user_id: userId }],
+              }
+            : p
+        )
+      );
+      if (currentlyLiked) {
+        await supabase.from('post_likes').delete().eq('post_id', postId).eq('user_id', userId);
+      } else {
+        await supabase.from('post_likes').insert({ post_id: postId });
+      }
+    },
+    [session]
+  );
+
+  const addComment = useCallback(
+    async (postId: string, body: string) => {
+      const userId = session?.user.id;
+      if (!userId) return;
+      const { data, error } = await supabase
+        .from('comments')
+        .insert({ post_id: postId, body })
+        .select('id, post_id, user_id, body, created_at')
+        .single();
+      if (!error && data) {
+        const [withProfile] = (await attachCommentProfiles([data as unknown as CommentRow])) as unknown as PostComment[];
+        setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] ?? []), withProfile] }));
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId ? { ...p, comments: [{ count: (p.comments?.[0]?.count ?? 0) + 1 }] } : p
+          )
+        );
+      }
+    },
+    [session]
+  );
+
+  const deleteComment = useCallback(
+    async (commentId: string) => {
+      if (!openComments) return;
+      const { error } = await supabase.from('comments').delete().eq('id', commentId);
+      if (!error) {
+        setComments((prev) => ({ ...prev, [openComments.id]: prev[openComments.id].filter((c) => c.id !== commentId) }));
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === openComments.id
+              ? { ...p, comments: [{ count: Math.max(0, (p.comments?.[0]?.count ?? 1) - 1) }] }
+              : p
+          )
+        );
+      }
+    },
+    [openComments]
+  );
+
+  const sharePost = useCallback(
+    async (post: Post) => {
+      const url = `${window.location.origin}/?post=${post.id}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'SnapManch', text: post.caption ?? 'Check out this snap', url });
+          return;
+        }
+        throw new Error('no native share');
+      } catch {
+        try {
+          await navigator.clipboard.writeText(url);
+          onToast('Link copied to clipboard');
+        } catch {
+          onToast(url);
+        }
+      }
+    },
+    [onToast]
+  );
+
+  const deletePost = useCallback(
+    async (postId: string) => {
+      const { error } = await supabase.from('posts').delete().eq('id', postId);
+      if (!error) {
+        setPosts((prev) => prev.filter((p) => p.id !== postId));
+        onToast('Post deleted');
+      }
+    },
+    [onToast]
+  );
+
+  const createSanstha = useCallback(
+    async (name: string, emoji: string, color: string, description: string): Promise<boolean> => {
+      const { data, error } = await supabase
+        .from('sansthas')
+        .insert({ name, emoji, color, description, created_by: session?.user.id })
+        .select()
+        .single();
+      if (error || !data) return false;
+      onSansthaCreated();
+      return true;
+    },
+    [session, onSansthaCreated]
+  );
+
+  function formatTime(iso: string): string {
+    const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    if (seconds < 60) return 'just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  const userId = session?.user.id ?? '';
+  const showSearch = query.trim().length > 0;
+
+  const openCommentsList = openComments ? comments[openComments.id] ?? [] : [];
+
+  return (
+    <div className="pb-20">
+      <div className="bg-white border-b border-slate-100 px-4 py-2.5">
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="search"
+            placeholder="Search people by name or @username"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full rounded-full bg-slate-100 pl-10 pr-9 py-2.5 text-sm outline-none focus:ring-2 focus:ring-teal-200 focus:bg-white transition placeholder:text-slate-400"
+          />
+          {showSearch && (
+            <button
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:bg-slate-200 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showSearch ? (
+        <div className="bg-white min-h-[40vh]">
+          {searching ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+            </div>
+          ) : results.length === 0 ? (
+            <div className="text-center py-14 px-6">
+              <UserX className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+              <p className="text-sm font-semibold text-teal-900">No people found</p>
+              <p className="text-sm text-slate-500 mt-1">Try another name or @username.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {results.map((r) => (
+                <li key={r.id}>
+                  <button
+                    onClick={() => {
+                      setQuery('');
+                      onOpenProfile(r.id);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                  >
+                    <Avatar name={r.username} color={r.avatar_color} size="md" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-teal-900 truncate">{r.display_name || r.username}</p>
+                      <p className="text-xs text-slate-400 truncate">@{r.username}</p>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <>
+          <StoriesBar
+            currentUserId={userId}
+            currentUser={
+              profile
+                ? { username: profile.username, displayName: profile.display_name ?? profile.username, avatarColor: profile.avatar_color }
+                : null
+            }
+            onOpenProfile={onOpenProfile}
+            onToast={onToast}
+          />
+          <SansthaBar sansthas={sansthas} activeId={filterId} onSelect={setFilterId} onCreate={createSanstha} />
+
+          {loading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="text-center py-20 px-6">
+              <p className="text-4xl mb-3">{filterId ? '🪹' : '📷'}</p>
+              <p className="text-base font-semibold text-teal-900">
+                {filterId ? 'No snaps in this Sanstha yet' : 'Your feed is empty'}
+              </p>
+              <p className="text-sm text-slate-500 mt-1">
+                {filterId ? 'Be the first to post here.' : 'Tap the + button to share your first snap.'}
+              </p>
+            </div>
+          ) : (
+            <div>
+              {posts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  comments={comments[post.id] ?? []}
+                  likedByMe={post.post_likes.some((l) => l.user_id === userId)}
+                  currentUserId={userId}
+                  onToggleLike={toggleLike}
+                  onAddComment={addComment}
+                  onOpenComments={setOpenComments}
+                  onShare={sharePost}
+                  onDelete={deletePost}
+                  onOpenProfile={onOpenProfile}
+                  formatTime={formatTime}
+                />
+              ))}
+            </div>
+          )}
+
+          {openComments && (
+            <CommentsModal
+              post={openComments}
+              comments={openCommentsList}
+              currentUserId={userId}
+              onClose={() => setOpenComments(null)}
+              onAdd={addComment}
+              onDelete={deleteComment}
+              onOpenProfile={onOpenProfile}
+              formatTime={formatTime}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

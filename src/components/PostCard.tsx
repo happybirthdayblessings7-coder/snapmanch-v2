@@ -1,0 +1,253 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2 } from 'lucide-react';
+import Avatar from '@/components/Avatar';
+import type { Post, PostComment } from '@/lib/types';
+
+interface PostCardProps {
+  post: Post;
+  comments: PostComment[];
+  likedByMe: boolean;
+  currentUserId: string;
+  onToggleLike: (postId: string, liked: boolean) => void;
+  onAddComment: (postId: string, body: string) => Promise<void>;
+  onOpenComments: (post: Post) => void;
+  onShare: (post: Post) => Promise<void>;
+  onDelete: (postId: string) => void;
+  onOpenProfile: (userId: string) => void;
+  formatTime: (iso: string) => string;
+}
+
+export default function PostCard({
+  post,
+  comments,
+  likedByMe,
+  currentUserId,
+  onToggleLike,
+  onAddComment,
+  onOpenComments,
+  onShare,
+  onDelete,
+  onOpenProfile,
+  formatTime,
+}: PostCardProps) {
+  const [burst, setBurst] = useState(false);
+  const [myComment, setMyComment] = useState('');
+  const [sending, setSending] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const lastTap = useRef(0);
+  const likeCount = post.post_likes?.length ?? 0;
+  const commentCount = comments.length || post.comments?.[0]?.count || 0;
+  const author = post.profile;
+  const isMine = post.user_id === currentUserId;
+
+  const handleImageTap = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      if (!likedByMe) onToggleLike(post.id, false);
+      setBurst(true);
+      setTimeout(() => setBurst(false), 900);
+      lastTap.current = 0;
+    } else {
+      lastTap.current = now;
+    }
+  }, [likedByMe, onToggleLike, post.id]);
+
+  async function submitComment(e: React.FormEvent) {
+    e.preventDefault();
+    const body = myComment.trim();
+    if (!body || sending) return;
+    setSending(true);
+    await onAddComment(post.id, body);
+    setMyComment('');
+    setSending(false);
+  }
+
+  return (
+    <article className="bg-white border-b border-slate-100">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <button onClick={() => author && onOpenProfile(author.id)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+          <Avatar name={author?.username ?? '?'} color={author?.avatar_color ?? 'from-teal-600 to-teal-800'} size="md" ring />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-teal-900 leading-tight truncate">
+              {author?.display_name || author?.username || 'Unknown'}
+            </p>
+            <p className="text-[11px] text-slate-400 truncate">
+              {post.sanstha ? `${post.sanstha.emoji} ${post.sanstha.name}` : ''} · {formatTime(post.created_at)}
+            </p>
+          </div>
+        </button>
+        {isMine && (
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen((v) => !v)}
+              className="p-2 rounded-full hover:bg-slate-100 transition"
+              aria-label="Post options"
+            >
+              <MoreHorizontal className="w-5 h-5 text-slate-500" />
+            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setConfirming(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Post
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {confirming && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => !deleting && setConfirming(false)}>
+          <div className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5 text-red-600" />
+              </div>
+              <h3 className="text-base font-bold text-teal-900">Delete this post?</h3>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">This post, along with its likes and comments, will be gone for good.</p>
+            <div className="flex gap-2 mt-5">
+              <button
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await onDelete(post.id);
+                  } finally {
+                    setDeleting(false);
+                    setConfirming(false);
+                  }
+                }}
+                disabled={deleting}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+              <button
+                onClick={() => setConfirming(false)}
+                disabled={deleting}
+                className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {post.image_url ? (
+        <div className="relative select-none" onClick={handleImageTap}>
+          <img
+            src={post.image_url}
+            alt={post.caption ?? 'Post'}
+            className="w-full aspect-[4/5] object-cover bg-slate-100"
+            loading="lazy"
+            draggable={false}
+          />
+          {burst && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <Heart className="w-24 h-24 text-white fill-white drop-shadow-lg animate-like-burst" />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="relative px-5 py-8 select-none bg-gradient-to-br from-white via-teal-50/40 to-amber-50/40" onClick={handleImageTap}>
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500" />
+          <p className="text-xl font-bold text-teal-900 leading-relaxed whitespace-pre-wrap break-words">{post.caption}</p>
+          {burst && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <Heart className="w-24 h-24 text-amber-600 fill-amber-600 opacity-90 animate-like-burst" />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="px-4 pt-3 pb-4">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => onToggleLike(post.id, likedByMe)}
+            className="active:scale-90 transition"
+            aria-label={likedByMe ? 'Unlike' : 'Like'}
+          >
+            <Heart
+              className={`w-6 h-6 transition ${likedByMe ? 'text-amber-600 fill-amber-600' : 'text-teal-900'}`}
+            />
+          </button>
+          <button onClick={() => onOpenComments(post)} className="active:scale-90 transition" aria-label="Comment">
+            <MessageCircle className="w-6 h-6 text-teal-900 -scale-x-100" />
+          </button>
+          <button onClick={() => onShare(post)} className="active:scale-90 transition" aria-label="Share">
+            <Send className="w-6 h-6 text-teal-900 -rotate-12" />
+          </button>
+          <div className="flex-1" />
+          <Bookmark className="w-6 h-6 text-teal-900" />
+        </div>
+
+        <p className="text-sm font-semibold text-teal-900 mt-2.5">
+          {likeCount} {likeCount === 1 ? 'like' : 'likes'}
+        </p>
+
+        {post.caption && (
+          <p className="text-sm text-slate-700 mt-1 leading-relaxed">
+            <button
+              onClick={() => author && onOpenProfile(author.id)}
+              className="font-semibold mr-1.5 text-teal-900 hover:underline"
+            >
+              {author?.username}
+            </button>
+            {post.caption}
+          </p>
+        )}
+
+        {commentCount > 0 && (
+          <button onClick={() => onOpenComments(post)} className="text-sm text-slate-400 mt-1.5 hover:text-teal-700 transition">
+            View {commentCount === 1 ? '1 comment' : `all ${commentCount} comments`}
+          </button>
+        )}
+
+        {comments.length > 0 && (
+          <div className="mt-2 space-y-1">
+            {comments.slice(0, 2).map((c) => (
+              <p key={c.id} className="text-sm text-slate-700 leading-relaxed">
+                <button
+                  onClick={() => c.profile && onOpenProfile(c.profile.id)}
+                  className="font-semibold mr-1.5 text-teal-900 hover:underline"
+                >
+                  {c.profile?.username}
+                </button>
+                {c.body}
+              </p>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={submitComment} className="flex items-center gap-2 mt-3">
+          <input
+            type="text"
+            placeholder="Add a comment..."
+            value={myComment}
+            onChange={(e) => setMyComment(e.target.value)}
+            className="flex-1 text-sm bg-transparent border-0 outline-none placeholder:text-slate-400 py-1"
+          />
+          {myComment.trim() && (
+            <button type="submit" disabled={sending} className="text-sm font-semibold text-amber-600 disabled:opacity-50">
+              Post
+            </button>
+          )}
+        </form>
+      </div>
+    </article>
+  );
+}
