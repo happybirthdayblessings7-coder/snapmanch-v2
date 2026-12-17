@@ -135,7 +135,7 @@ const STRINGS = {
     noCapsules: 'No time capsules yet',
     noCapsulesHint: 'Create a post with an unlock date to add one.',
     follow: 'Follow',
-    following: 'Following',
+    followingBtn: 'Following',
     // Report
     report: 'Report',
     reportSent: 'Report sent — thank you for keeping SnapManch safe',
@@ -278,7 +278,7 @@ const STRINGS = {
     noCapsules: 'अभी कोई टाइम कैप्सूल नहीं',
     noCapsulesHint: 'अनलॉक तारीख के साथ पोस्ट करें।',
     follow: 'फ़ॉलो',
-    following: 'फ़ॉलोइंग',
+    followingBtn: 'फ़ॉलोइंग',
     report: 'रिपोर्ट',
     reportSent: 'रिपोर्ट भेजी गई — स्नैपमंच सुरक्षित रखने के लिए धन्यवाद',
     reportFailed: 'रिपोर्ट नहीं भेजी जा सकी।',

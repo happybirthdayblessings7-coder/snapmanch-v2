@@ -58,7 +58,8 @@ export function useFamilyCircle(currentUserId: string | null) {
         notify(error.message.includes('duplicate') ? `${memberName} is already in your family circle.` : 'Could not add family member.');
         return false;
       }
-      await supabase.from('notifications').insert({ user_id: memberId, kind: 'family' });
+      const { sendNotification } = await import('./notifications');
+      await sendNotification({ userId: memberId, actorId: currentUserId, kind: 'family' });
       await load();
       return true;
     },

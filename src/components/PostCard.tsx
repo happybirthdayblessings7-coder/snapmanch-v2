@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag } from 'lucide-react';
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag, Lock, CalendarClock } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
+import { useI18n, MOODS, MOOD_LABELS, MOOD_EMOJI, type Mood } from '@/lib/i18n';
 import type { Post, PostComment } from '@/lib/types';
 
 interface PostCardProps {
@@ -38,11 +39,20 @@ export default function PostCard({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const { t, lang } = useI18n();
   const lastTap = useRef(0);
+  const [now, setNow] = useState(Date.now());
+  const locked = !!post.unlock_at && new Date(post.unlock_at).getTime() > now;
+  useEffect(() => {
+    if (!post.unlock_at) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [post.unlock_at]);
   const likeCount = post.post_likes?.length ?? 0;
   const commentCount = comments.length || post.comments?.[0]?.count || 0;
   const author = post.profile;
   const isMine = post.user_id === currentUserId;
+  const moodKey = MOODS.includes(post.mood as Mood) ? (post.mood as Mood) : null;
 
   const handleImageTap = useCallback(() => {
     const now = Date.now();
@@ -75,9 +85,21 @@ export default function PostCard({
             <p className="text-sm font-semibold text-teal-900 leading-tight truncate">
               {author?.display_name || author?.username || 'Unknown'}
             </p>
-            <p className="text-[11px] text-slate-400 truncate">
-              {post.sanstha ? `${post.sanstha.emoji} ${post.sanstha.name}` : ''} · {formatTime(post.created_at)}
-            </p>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
+              {post.visibility === 'family' && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0">
+                  <Lock className="w-2.5 h-2.5" />
+                  {t('family')}
+                </span>
+              )}
+              {moodKey && (
+                <span className="shrink-0">
+                  {MOOD_EMOJI[moodKey]} {MOOD_LABELS[lang][moodKey]}
+                </span>
+              )}
+              {post.sanstha && <span className="truncate">{post.sanstha.emoji} {post.sanstha.name} ·</span>}
+              <span className="shrink-0">{formatTime(post.created_at)}</span>
+            </div>
           </div>
         </button>
         {(() => {
@@ -181,10 +203,18 @@ export default function PostCard({
           <img
             src={post.image_url}
             alt={post.caption ?? 'Post'}
-            className="w-full aspect-[4/5] object-cover bg-slate-100"
+            className={`w-full aspect-[4/5] object-cover bg-slate-100 transition duration-500 ${locked ? 'blur-xl scale-110' : ''}`}
             loading="lazy"
             draggable={false}
           />
+          {locked && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/25">
+              <div className="flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-teal-900 shadow">
+                <CalendarClock className="w-4 h-4 text-amber-600" />
+                {t('unlocksOn')} {new Date(post.unlock_at!).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </div>
+            </div>
+          )}
           {burst && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <Heart className="w-24 h-24 text-white fill-white drop-shadow-lg animate-like-burst" />
@@ -194,7 +224,19 @@ export default function PostCard({
       ) : (
         <div className="relative px-5 py-8 select-none bg-gradient-to-br from-white via-teal-50/40 to-amber-50/40" onClick={handleImageTap}>
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500" />
-          <p className="text-xl font-bold text-teal-900 leading-relaxed whitespace-pre-wrap break-words">{post.caption}</p>
+          {locked ? (
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
+                <Lock className="w-6 h-6 text-amber-600" />
+              </div>
+              <p className="text-sm font-bold text-teal-900">{t('lockedPost')}</p>
+              <p className="text-xs text-amber-700">
+                {t('unlocksOn')} {new Date(post.unlock_at!).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xl font-bold text-teal-900 leading-relaxed whitespace-pre-wrap break-words">{post.caption}</p>
+          )}
           {burst && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <Heart className="w-24 h-24 text-amber-600 fill-amber-600 opacity-90 animate-like-burst" />
@@ -228,7 +270,7 @@ export default function PostCard({
           {likeCount} {likeCount === 1 ? 'like' : 'likes'}
         </p>
 
-        {post.caption && (
+        {post.caption && !locked && (
           <p className="text-sm text-slate-700 mt-1 leading-relaxed">
             <button
               onClick={() => author && onOpenProfile(author.id)}

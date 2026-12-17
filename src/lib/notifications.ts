@@ -16,6 +16,7 @@ export interface AppNotification {
 
 export async function sendNotification(input: {
   userId: string;
+  actorId: string;
   kind: NotificationKind;
   postId?: string | null;
   body?: string | null;
@@ -23,6 +24,7 @@ export async function sendNotification(input: {
   if (input.userId === input.actorId) return;
   const { error } = await supabase.from('notifications').insert({
     user_id: input.userId,
+    actor_id: input.actorId,
     kind: input.kind,
     post_id: input.postId ?? null,
     body: input.body ?? null,

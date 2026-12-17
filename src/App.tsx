@@ -2,21 +2,25 @@ import { useState, useEffect, useCallback } from 'react';
 import { Home, Plus, User, Camera, Heart, LifeBuoy } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { I18nProvider, useI18n } from '@/lib/i18n';
 import AuthScreen from '@/screens/AuthScreen';
 import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import LocalHelpScreen from '@/screens/LocalHelpScreen';
+import NotificationsPanel from '@/components/NotificationsPanel';
 import type { Sanstha } from '@/lib/types';
 
 type Tab = 'home' | 'help' | 'profile';
 
 function Shell() {
   const { session, profile: myProfile, loading } = useAuth();
+  const { t, lang, setLang } = useI18n();
   const [tab, setTab] = useState<Tab>('home');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [sansthas, setSansthas] = useState<Sanstha[]>([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -49,10 +53,18 @@ function Shell() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="flex items-center justify-between px-4 py-3">
           <h1 className="text-xl font-bold bg-gradient-to-r from-teal-700 to-amber-600 bg-clip-text text-transparent tracking-tight">
-            SnapManch
+            {t('appName')}
           </h1>
-          <div className="flex items-center gap-4">
-            <button onClick={() => showToast('No new notifications right now')} aria-label="Activity">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+              aria-label="Switch language"
+              title={lang === 'en' ? 'अनुवाद: हिंदी' : 'Translate: English'}
+              className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 active:scale-95"
+            >
+              {lang === 'en' ? 'EN' : 'हि'}
+            </button>
+            <button onClick={() => setShowNotifications(true)} aria-label={t('notifications')} className="relative">
               <Heart className="w-6 h-6 text-teal-900" />
             </button>
             <Camera className="w-6 h-6 text-teal-900" aria-hidden />
@@ -130,14 +142,32 @@ function Shell() {
           {toast}
         </div>
       )}
+
+      {showNotifications && (
+        <NotificationsPanel
+          currentUserId={session.user.id}
+          onClose={() => setShowNotifications(false)}
+          onOpenProfile={(userId) => {
+            setShowNotifications(false);
+            setViewingUserId(userId);
+            setTab('profile');
+          }}
+          onOpenHome={() => {
+            setShowNotifications(false);
+            setTab('home');
+          }}
+        />
+      )}
     </div>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Shell />
-    </AuthProvider>
+    <I18nProvider>
+      <AuthProvider>
+        <Shell />
+      </AuthProvider>
+    </I18nProvider>
   );
 }

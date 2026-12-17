@@ -3,6 +3,8 @@ import { Loader2, Search, X, UserX, Camera } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { attachPostRelations, attachCommentProfiles } from '@/lib/posts';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n, MOODS, MOOD_LABELS, MOOD_EMOJI } from '@/lib/i18n';
+import { hiddenPostIds } from '@/lib/reports';
 import SansthaBar from '@/components/SansthaBar';
 import StoriesBar from '@/components/StoriesBar';
 import PostCard from '@/components/PostCard';
@@ -22,7 +24,9 @@ interface HomeFeedProps {
 
 export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpenProfile, onToast, onCreateClick }: HomeFeedProps) {
   const { session, profile } = useAuth();
+  const { t, lang } = useI18n();
   const [filterId, setFilterId] = useState<string | null>(null);
+  const [moodFilter, setMoodFilter] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [comments, setComments] = useState<Record<string, PostComment[]>>({});
   const [loading, setLoading] = useState(true);
@@ -36,7 +40,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     let query = supabase
       .from('posts')
       .select(
-        `id, user_id, image_url, caption, sanstha_id, created_at,
+        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at,
          post_likes(user_id),
          comments(count)`
       )
@@ -45,7 +49,10 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     if (filterId) query = query.eq('sanstha_id', filterId);
     const { data, error } = await query;
     if (!error && data) {
-      setPosts(await attachPostRelations(data as unknown as PostRow[]));
+      let rows = data as unknown as PostRow[];
+      const hidden = await hiddenPostIds();
+      if (hidden.size) rows = rows.filter((r) => !hidden.has(r.id));
+      setPosts(await attachPostRelations(rows));
     } else if (error) {
       console.error('Failed to load posts:', error.message);
       setPosts([]);
@@ -223,6 +230,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
 
   const userId = session?.user.id ?? '';
   const showSearch = query.trim().length > 0;
+  const visiblePosts = moodFilter ? posts.filter((p) => p.mood === moodFilter) : posts;
 
   const openCommentsList = openComments ? comments[openComments.id] ?? [] : [];
 
@@ -233,7 +241,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="search"
-            placeholder="Search people by name or @username"
+            placeholder={t('searchPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full rounded-full bg-slate-100 pl-10 pr-9 py-2.5 text-sm outline-none focus:ring-2 focus:ring-teal-200 focus:bg-white transition placeholder:text-slate-400"
@@ -259,8 +267,8 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
           ) : results.length === 0 ? (
             <div className="text-center py-14 px-6">
               <UserX className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
-              <p className="text-sm font-semibold text-teal-900">No people found</p>
-              <p className="text-sm text-slate-500 mt-1">Try another name or @username.</p>
+              <p className="text-sm font-semibold text-teal-900">{t('noPeopleFound')}</p>
+              <p className="text-sm text-slate-500 mt-1">{t('tryAnotherName')}</p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -298,18 +306,41 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
           />
           <SansthaBar sansthas={sansthas} activeId={filterId} onSelect={setFilterId} onCreate={createSanstha} />
 
+          {/* Mood filter */}
+          <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setMoodFilter(null)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                moodFilter === null ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {t('allMoods')}
+            </button>
+            {MOODS.map((m) => (
+              <button
+                key={m}
+                onClick={() => setMoodFilter(moodFilter === m ? null : m)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  moodFilter === m ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {MOOD_EMOJI[m]} {MOOD_LABELS[lang][m]}
+              </button>
+            ))}
+          </div>
+
           {loading ? (
             <div className="flex justify-center py-16">
               <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
             </div>
-          ) : posts.length === 0 ? (
+          ) : visiblePosts.length === 0 ? (
             <div className="text-center py-20 px-6">
               <p className="text-4xl mb-3">{filterId ? '🪹' : '📷'}</p>
               <p className="text-base font-semibold text-teal-900">
-                {filterId ? 'No snaps in this community yet' : 'Your feed is empty'}
+                {filterId ? t('noSnapsInCommunity') : t('feedEmpty')}
               </p>
               <p className="text-sm text-slate-500 mt-1">
-                {filterId ? 'Be the first to post here.' : 'Tap the + button to share your first snap.'}
+                {filterId ? t('beFirst') : t('feedEmptyHint')}
               </p>
               {!filterId && onCreateClick && (
                 <button
@@ -317,13 +348,13 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800"
                 >
                   <Camera className="w-4 h-4" />
-                  Create First Snap
+                  {t('createFirstSnap')}
                 </button>
               )}
             </div>
           ) : (
             <div>
-              {posts.map((post) => (
+              {visiblePosts.map((post) => (
                 <PostCard
                   key={post.id}
                   post={post}

@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { MapPin, Plus, Loader2, X, CheckCircle2, Flag, LifeBuoy } from 'lucide-react';
+import { useState, useEffect, type FormEvent } from 'react';
+import { MapPin, Plus, Loader2, X, CheckCircle2, Flag, LifeBuoy, AlertTriangle, HandHeart, BadgeCheck } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
-import { useHelpRequests, createHelpRequest, closeHelpRequest } from '@/lib/help';
+import { useI18n } from '@/lib/i18n';
+import { getVerifiedHelperIds } from '@/lib/notifications';
+import { useHelpRequests, createHelpRequest, closeHelpRequest, setHelpRequestUrgent, toggleIHelped, myHelpedRequestIds, hiddenHelpRequestIds } from '@/lib/help';
 import type { HelpRequest } from '@/lib/help';
 
 interface LocalHelpProps {
@@ -11,13 +13,30 @@ interface LocalHelpProps {
 }
 
 export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
+  const { t } = useI18n();
   const [cityFilter, setCityFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'urgent' | 'open' | 'done'>('all');
   const { requests, loading, reload } = useHelpRequests(cityFilter);
   const [showComposer, setShowComposer] = useState(false);
   const [reporting, setReporting] = useState<HelpRequest | null>(null);
+  const [helpedIds, setHelpedIds] = useState<Set<string>>(new Set());
+  const [verifiedIds, setVerifiedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    myHelpedRequestIds(currentUserId).then(setHelpedIds).catch(() => setHelpedIds(new Set()));
+    getVerifiedHelperIds().then(setVerifiedIds).catch(() => setVerifiedIds(new Set()));
+  }, [currentUserId, reload]);
 
   const cities = [...new Set(requests.map((r) => r.city))].sort();
-  const visible = cityFilter ? requests.filter((r) => r.city.toLowerCase() === cityFilter.toLowerCase()) : requests;
+  const afterStatus = requests.filter((r) => {
+    if (statusFilter === 'urgent') return r.urgent && r.status === 'open';
+    if (statusFilter === 'open') return r.status === 'open' && !r.urgent;
+    if (statusFilter === 'done') return r.status === 'closed';
+    return true;
+  });
+  const visible = cityFilter
+    ? afterStatus.filter((r) => r.city.toLowerCase() === cityFilter.toLowerCase())
+    : afterStatus;
 
   async function handleToggleStatus(r: HelpRequest) {
     try {
@@ -26,6 +45,38 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
       onToast(r.status === 'open' ? 'Request marked as done' : 'Request reopened');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Could not update the request.');
+    }
+  }
+
+  async function handleToggleUrgent(r: HelpRequest) {
+    try {
+      await setHelpRequestUrgent(r.id, !r.urgent);
+      await reload();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not update the request.');
+    }
+  }
+
+  async function handleIHelped(r: HelpRequest) {
+    const wasHelped = helpedIds.has(r.id);
+    setHelpedIds((prev) => {
+      const next = new Set(prev);
+      if (wasHelped) next.delete(r.id);
+      else next.add(r.id);
+      return next;
+    });
+    try {
+      await toggleIHelped(r.id, currentUserId, wasHelped);
+      if (!wasHelped) onToast(t('respondedToHelp'));
+      getVerifiedHelperIds().then(setVerifiedIds).catch(() => {});
+    } catch {
+      setHelpedIds((prev) => {
+        const next = new Set(prev);
+        if (wasHelped) next.add(r.id);
+        else next.delete(r.id);
+        return next;
+      });
+      onToast('Could not save. Try again.');
     }
   }
 
@@ -38,8 +89,8 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
               <LifeBuoy className="w-4.5 h-4.5 text-teal-700" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-teal-900 leading-tight">Local Help</h2>
-              <p className="text-[11px] text-slate-400 truncate">Ask for or offer help in your city</p>
+              <h2 className="text-sm font-bold text-teal-900 leading-tight">{t('localHelp')}</h2>
+              <p className="text-[11px] text-slate-400 truncate">{t('localHelpSub')}</p>
             </div>
           </div>
           <button
@@ -47,8 +98,31 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
             className="flex items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-            Ask for help
+            {t('askForHelp')}
           </button>
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide mt-3 pb-0.5">
+          {([
+            { key: 'all', label: t('allMoods') },
+            { key: 'urgent', label: `⚡ ${t('filterUrgent')}` },
+            { key: 'open', label: t('filterOpen') },
+            { key: 'done', label: t('filterDone') },
+          ] as const).map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setStatusFilter(key)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                statusFilter === key
+                  ? key === 'urgent'
+                    ? 'bg-red-600 text-white shadow-sm'
+                    : 'bg-teal-700 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {cities.length > 0 && (
@@ -59,7 +133,7 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
                 cityFilter === null ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              All cities
+              {t('allCities')}
             </button>
             {cities.map((c) => (
               <button
@@ -85,9 +159,9 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
         <div className="text-center py-20 px-6">
           <p className="text-4xl mb-3">🤝</p>
           <p className="text-base font-semibold text-teal-900">
-            {cityFilter ? `No help requests in ${cityFilter} yet` : 'No help requests yet'}
+            {cityFilter ? t('noHelpInCity') : t('noHelpRequests')}
           </p>
-          <p className="text-sm text-slate-500 mt-1">Be the first to ask for or offer help nearby.</p>
+          <p className="text-sm text-slate-500 mt-1">{t('beFirstHelp')}</p>
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
@@ -100,14 +174,26 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-semibold text-teal-900 truncate">{r.profile?.display_name || r.profile?.username || 'Unknown'}</p>
+                      {verifiedIds.has(r.user_id) && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <BadgeCheck className="w-3 h-3" />
+                          {t('verifiedHelper')}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
                         <MapPin className="w-2.5 h-2.5" />
                         {r.city}
                       </span>
+                      {r.urgent && r.status === 'open' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700 animate-pulse">
+                          <AlertTriangle className="w-2.5 h-2.5" />
+                          {t('urgent')}
+                        </span>
+                      )}
                       {r.status === 'closed' && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                           <CheckCircle2 className="w-2.5 h-2.5" />
-                          Done
+                          {t('done')}
                         </span>
                       )}
                     </div>
@@ -128,7 +214,29 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
                           className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 transition"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Mark as done
+                          {r.urgent ? t('markDone') : t('markDone')}
+                        </button>
+                      )}
+                      {!isMine && r.status === 'open' && (
+                        <button
+                          onClick={() => handleIHelped(r)}
+                          className={`inline-flex items-center gap-1 text-xs font-semibold transition ${
+                            helpedIds.has(r.id) ? 'text-emerald-700' : 'text-teal-700 hover:text-teal-800'
+                          }`}
+                        >
+                          <HandHeart className={`w-3.5 h-3.5 ${helpedIds.has(r.id) ? 'fill-emerald-100' : ''}`} />
+                          {helpedIds.has(r.id) ? t('helped') : t('iHelped')}
+                        </button>
+                      )}
+                      {isMine && r.status === 'open' && (
+                        <button
+                          onClick={() => handleToggleUrgent(r)}
+                          className={`inline-flex items-center gap-1 text-xs font-semibold transition ${
+                            r.urgent ? 'text-red-600' : 'text-slate-400 hover:text-red-600'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          {t('urgent')}
                         </button>
                       )}
                       <button
@@ -136,7 +244,7 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
                         className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-amber-700 transition"
                       >
                         <Flag className="w-3.5 h-3.5" />
-                        Report
+                        {t('report')}
                       </button>
                     </div>
                   </div>
@@ -153,7 +261,7 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
           onPosted={async () => {
             setShowComposer(false);
             await reload();
-            onToast('Help request posted');
+            onToast(t('helpPosted'));
           }}
           onToast={onToast}
         />
@@ -178,10 +286,12 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
 }
 
 function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onPosted: () => void; onToast: (msg: string) => void }) {
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [city, setCity] = useState('');
   const [contactNote, setContactNote] = useState('');
+  const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -190,7 +300,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
     setError(null);
     setBusy(true);
     try {
-      await createHelpRequest({ title, description, city, contactNote });
+      await createHelpRequest({ title, description, city, contactNote, urgent });
       await onPosted();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not post the request.');
@@ -205,7 +315,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-teal-900">Ask for help</h2>
+          <h2 className="text-lg font-bold text-teal-900">{t('askForHelp')}</h2>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 transition" aria-label="Close">
             <X className="w-5 h-5 text-slate-500" />
           </button>
@@ -214,7 +324,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
-            placeholder="What do you need? (short title)"
+            placeholder={t('whatNeed')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
@@ -222,7 +332,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
           />
           <textarea
-            placeholder="Describe what you need…"
+            placeholder={t('describeNeed')}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             required
@@ -232,7 +342,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
           />
           <input
             type="text"
-            placeholder="Your city (e.g. Pune)"
+            placeholder={t('yourCity')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
             required
@@ -241,12 +351,31 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
           />
           <input
             type="text"
-            placeholder="How can people reach you? (optional)"
+            placeholder={t('howReach')}
             value={contactNote}
             onChange={(e) => setContactNote(e.target.value)}
             maxLength={120}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
           />
+          <button
+            type="button"
+            onClick={() => setUrgent((v) => !v)}
+            className={`w-full flex items-center justify-between rounded-xl border-2 px-4 py-3 text-sm font-semibold transition ${
+              urgent ? 'border-red-300 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-500'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <AlertTriangle className={`w-4 h-4 ${urgent ? 'text-red-600' : 'text-slate-400'}`} />
+              {t('urgent')}
+            </span>
+            <span
+              className={`relative inline-block h-5 w-9 rounded-full transition ${urgent ? 'bg-red-500' : 'bg-slate-300'}`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${urgent ? 'left-[18px]' : 'left-0.5'}`}
+              />
+            </span>
+          </button>
 
           {error && <p className="text-xs text-amber-800">{error}</p>}
 
@@ -256,7 +385,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800 disabled:opacity-60"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            Post request
+            {t('postRequest')}
           </button>
         </form>
       </div>

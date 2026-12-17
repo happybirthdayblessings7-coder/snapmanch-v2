@@ -11,3 +11,9 @@ export async function reportPost(postId: string, reason: string, details: string
   });
   if (error) throw error;
 }
+
+export async function hiddenPostIds(): Promise<Set<string>> {
+  const { data } = await supabase.rpc('hidden_post_ids');
+  return new Set(((data ?? []) as string[]));
+}
+
