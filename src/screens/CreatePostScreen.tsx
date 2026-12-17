@@ -1,9 +1,12 @@
 import { useState, useRef, type ChangeEvent } from 'react';
-import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, Lock, Globe, Users, Home, CalendarLock, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/lib/i18n';
 import Avatar from '@/components/Avatar';
 import type { Sanstha } from '@/lib/types';
+
+type Audience = 'public' | 'community' | 'family';
 
 interface CreatePostScreenProps {
   sansthas: Sanstha[];
@@ -15,21 +18,34 @@ type TabKey = 'photo' | 'text';
 
 export default function CreatePostScreen({ sansthas, onClose, onPosted }: CreatePostScreenProps) {
   const { profile } = useAuth();
+  const { t, lang } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TabKey>('photo');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [audience, setAudience] = useState<Audience>('public');
   const [sansthaId, setSansthaId] = useState('');
+  const [mood, setMood] = useState('');
+  const [capsuleOn, setCapsuleOn] = useState(false);
+  const [unlockDate, setUnlockDate] = useState('');
+  const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  const moodLabels: Record<string, string> = {
+    celebration: t('moodCelebration'),
+    daily: t('moodDaily'),
+    inspiration: t('moodInspiration'),
+    local: t('moodLocal'),
+    travel: t('moodTravel'),
+  };
 
   function switchTab(next: TabKey) {
     setTab(next);
     setError(null);
-    if (next === 'photo' && !file) {
-      // text can be written in either tab; keep it, nothing to clear
-    }
   }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
@@ -58,6 +74,34 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     if (fileRef.current) fileRef.current.value = '';
   }
 
+  function toggleMic() {
+    if (listening) {
+      recognitionRef.current?.stop?.();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) {
+      setError(t('micUnsupported'));
+      return;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rec = new (SR as any)();
+    rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.onresult = (e: { results: { 0: { 0: { transcript: string } } } }) => {
+      const spoken = e.results[0][0].transcript;
+      setCaption((prev) => (prev ? `${prev} ${spoken}` : spoken).slice(0, 500));
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setListening(true);
+  }
+
   async function handlePostNow() {
     const text = caption.trim();
     if (busy) return;
@@ -67,6 +111,14 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     }
     if (tab === 'text' && !text) {
       setError('Write something before posting.');
+      return;
+    }
+    if (audience === 'community' && !sansthaId) {
+      setError('Pick a community for a Community post, or switch the audience.');
+      return;
+    }
+    if (capsuleOn && !unlockDate) {
+      setError('Pick an unlock date for the time capsule.');
       return;
     }
     setBusy(true);
@@ -92,7 +144,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       const { error: insertError } = await supabase.from('posts').insert({
         image_url: imageUrl,
         caption: text,
-        sanstha_id: sansthaId || null,
+        sanstha_id: audience === 'community' ? sansthaId : null,
+        visibility: audience === 'family' ? 'family' : 'public',
+        mood: mood || null,
+        unlock_at: capsuleOn && unlockDate ? new Date(`${unlockDate}T23:59:59`).toISOString() : null,
       });
       if (insertError) throw insertError;
 
@@ -103,7 +158,13 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     }
   }
 
-  const canPost = busy || (tab === 'photo' ? !!file : !!caption.trim());
+  const canPost = !busy && (tab === 'photo' ? !!file : !!caption.trim());
+
+  const audienceOptions: { key: Audience; label: string; desc: string; icon: typeof Globe }[] = [
+    { key: 'public', label: t('audiencePublic'), desc: t('audiencePublicDesc'), icon: Globe },
+    { key: 'community', label: t('audienceCommunity'), desc: t('audienceCommunityDesc'), icon: Users },
+    { key: 'family', label: t('audienceFamily'), desc: t('audienceFamilyDesc'), icon: Home },
+  ];
 
   return (
     <div className="min-h-screen bg-white">
@@ -114,9 +175,9 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             disabled={busy}
             className="text-sm font-semibold text-slate-500 hover:text-teal-900 transition disabled:opacity-40"
           >
-            Cancel
+            {t('cancel')}
           </button>
-          <h2 className="text-base font-bold text-teal-900">New Post</h2>
+          <h2 className="text-base font-bold text-teal-900">{t('newPost')}</h2>
           <span className="w-14" />
         </div>
       </div>
@@ -134,7 +195,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             }`}
           >
             <ImageIcon className="w-4 h-4" />
-            Photo Post
+            {t('photoPost')}
           </button>
           <button
             type="button"
@@ -146,7 +207,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             }`}
           >
             <Type className="w-4 h-4" />
-            Text / Vichar
+            {t('textPost')}
           </button>
         </div>
 
@@ -191,12 +252,24 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
           )}
 
           <div>
-            <label htmlFor="caption" className="text-sm font-semibold text-teal-900 block mb-2">
-              {tab === 'text' ? 'Your vichar / thought' : 'Caption'}
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label htmlFor="caption" className="text-sm font-semibold text-teal-900">
+                {tab === 'text' ? t('yourThought') : t('caption')}
+              </label>
+              <button
+                type="button"
+                onClick={toggleMic}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  listening ? 'bg-red-50 text-red-600 animate-pulse' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                {listening ? t('listening') : t('speak')}
+              </button>
+            </div>
             <textarea
               id="caption"
-              placeholder="Write something..."
+              placeholder={t('writeSomething')}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               rows={tab === 'text' ? 7 : 4}
@@ -206,23 +279,105 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             <p className="text-[11px] text-slate-400 text-right mt-1">{caption.length}/500</p>
           </div>
 
+          {/* Mood tags */}
           <div>
-            <label htmlFor="sanstha-select" className="text-sm font-semibold text-teal-900 block mb-2">
-              Community &amp; Organisation
-            </label>
-            <select
-              id="sanstha-select"
-              value={sansthaId}
-              onChange={(e) => setSansthaId(e.target.value)}
-              className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
-            >
-              <option value="">No Community — post to all</option>
-              {sansthas.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.emoji} {s.name}
-                </option>
+            <p className="text-sm font-semibold text-teal-900 mb-2">Mood / Vibe</p>
+            <div className="flex flex-wrap gap-2">
+              {Object.keys(moodLabels).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setMood(mood === key ? '' : key)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    mood === key
+                      ? 'bg-teal-700 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {moodLabels[key]}
+                </button>
               ))}
-            </select>
+            </div>
+          </div>
+
+          {/* Audience selector */}
+          <div>
+            <p className="text-sm font-semibold text-teal-900 mb-2">{t('audience')}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {audienceOptions.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAudience(key)}
+                  className={`flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs font-semibold border-2 transition ${
+                    audience === key
+                      ? key === 'family'
+                        ? 'border-amber-500 bg-amber-50 text-amber-700'
+                        : 'border-teal-600 bg-teal-50 text-teal-800'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1.5">
+              {audienceOptions.find((a) => a.key === audience)?.desc}
+            </p>
+          </div>
+
+          {audience === 'community' && (
+            <div>
+              <label htmlFor="sanstha-select" className="text-sm font-semibold text-teal-900 block mb-2">
+                {t('selectCommunity')}
+              </label>
+              <select
+                id="sanstha-select"
+                value={sansthaId}
+                onChange={(e) => setSansthaId(e.target.value)}
+                className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
+              >
+                <option value="">{t('noCommunity')}</option>
+                {sansthas.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.emoji} {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Time capsule */}
+          <div className={`rounded-2xl border p-4 ${capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
+            <button type="button" onClick={() => setCapsuleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
+              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <CalendarLock className={`w-4 h-4 ${capsuleOn ? 'text-amber-600' : 'text-slate-400'}`} />
+                {t('unlockDate')}
+              </span>
+              <span
+                className={`relative inline-block h-5 w-9 rounded-full transition ${capsuleOn ? 'bg-amber-500' : 'bg-slate-300'}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${capsuleOn ? 'left-[18px]' : 'left-0.5'}`}
+                />
+              </span>
+            </button>
+            {capsuleOn && (
+              <div className="mt-3">
+                <input
+                  type="date"
+                  value={unlockDate}
+                  min={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setUnlockDate(e.target.value)}
+                  className="w-full rounded-xl border border-amber-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition"
+                />
+                <p className="text-[11px] text-amber-700 mt-1.5 flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  {t('unlockHint')}
+                </p>
+              </div>
+            )}
           </div>
 
           {error && (
@@ -239,7 +394,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             className="w-full flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-600/30 transition active:scale-[0.98] hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
           >
             {busy && <Loader2 className="w-5 h-5 animate-spin" />}
-            {busy ? 'Posting…' : 'Post Now'}
+            {busy ? t('posting') : t('postNow')}
           </button>
         </div>
       </div>

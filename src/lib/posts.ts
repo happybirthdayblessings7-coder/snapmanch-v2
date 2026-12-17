@@ -7,6 +7,9 @@ export interface PostRow {
   image_url: string | null;
   caption: string | null;
   sanstha_id: string | null;
+  visibility: 'public' | 'family';
+  mood: string | null;
+  unlock_at: string | null;
   created_at: string;
   post_likes: { user_id: string }[];
   comments: { count: number }[];

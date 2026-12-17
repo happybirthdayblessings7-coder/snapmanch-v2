@@ -3,6 +3,7 @@ export interface Profile {
   username: string;
   display_name: string | null;
   bio: string | null;
+  city: string | null;
   avatar_color: string;
   created_at: string;
 }
@@ -38,6 +39,9 @@ export interface Post {
   image_url: string | null;
   caption: string | null;
   sanstha_id: string | null;
+  visibility: 'public' | 'family';
+  mood: string | null;
+  unlock_at: string | null;
   created_at: string;
   profile: PostAuthor | null;
   sanstha: Sanstha | null;
