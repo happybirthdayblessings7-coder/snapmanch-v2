@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Home, Plus, User, Camera, Heart } from 'lucide-react';
+import { Home, Plus, User, Camera, Heart, LifeBuoy } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import AuthScreen from '@/screens/AuthScreen';
 import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
+import LocalHelpScreen from '@/screens/LocalHelpScreen';
 import type { Sanstha } from '@/lib/types';
 
-type Tab = 'home' | 'profile';
+type Tab = 'home' | 'help' | 'profile';
 
 function Shell() {
   const { session, profile: myProfile, loading } = useAuth();
@@ -84,6 +85,8 @@ function Shell() {
               }}
               onToast={showToast}
             />
+          ) : tab === 'help' ? (
+            <LocalHelpScreen currentUserId={session.user.id} onToast={showToast} />
           ) : (
             <ProfileScreen viewingUserId={viewingUserId} onToast={showToast} />
           )}
@@ -92,6 +95,13 @@ function Shell() {
             <div className="max-w-lg mx-auto flex items-center justify-around py-2.5">
               <button onClick={() => setTab('home')} aria-label="Home" className="p-2 active:scale-90 transition">
                 <Home className={`w-6 h-6 ${tab === 'home' ? 'text-amber-600' : 'text-teal-900'}`} />
+              </button>
+              <button
+                onClick={() => setTab('help')}
+                aria-label="Local Help"
+                className="p-2 active:scale-90 transition"
+              >
+                <LifeBuoy className={`w-6 h-6 ${tab === 'help' ? 'text-amber-600' : 'text-teal-900'}`} />
               </button>
               <button
                 onClick={() => setShowCreate(true)}
@@ -106,7 +116,7 @@ function Shell() {
                   setTab('profile');
                 }}
                 aria-label="Profile"
-                className="p-2 active:scale-90 transition"
+                className={`p-2 active:scale-90 transition ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`}
               >
                 <User className={`w-6 h-6 ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`} />
               </button>

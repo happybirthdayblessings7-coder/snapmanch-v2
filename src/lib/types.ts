@@ -12,6 +12,7 @@ export interface Sanstha {
   name: string;
   description: string | null;
   category: string | null;
+  city: string | null;
   emoji: string;
   color: string;
   created_by: string | null;

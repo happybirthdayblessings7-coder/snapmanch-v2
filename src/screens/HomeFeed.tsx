@@ -196,10 +196,10 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   );
 
   const createSanstha = useCallback(
-    async (name: string, emoji: string, color: string, description: string): Promise<boolean> => {
+    async (name: string, emoji: string, color: string, description: string, city: string): Promise<boolean> => {
       const { data, error } = await supabase
         .from('sansthas')
-        .insert({ name, emoji, color, description, created_by: session?.user.id })
+        .insert({ name, emoji, color, description, city: city || null, created_by: session?.user.id })
         .select()
         .single();
       if (error || !data) return false;

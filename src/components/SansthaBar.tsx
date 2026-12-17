@@ -16,13 +16,14 @@ interface SansthaBarProps {
   sansthas: Sanstha[];
   activeId: string | null;
   onSelect: (id: string | null) => void;
-  onCreate: (name: string, emoji: string, color: string, description: string) => Promise<boolean>;
+  onCreate: (name: string, emoji: string, color: string, description: string, city: string) => Promise<boolean>;
 }
 
 export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: SansthaBarProps) {
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [city, setCity] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [color, setColor] = useState(COLORS[0]);
   const [busy, setBusy] = useState(false);
@@ -32,12 +33,13 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const ok = await onCreate(name.trim(), emoji, color, description.trim());
+    const ok = await onCreate(name.trim(), emoji, color, description.trim(), city.trim());
     setBusy(false);
     if (ok) {
       setShowModal(false);
       setName('');
       setDescription('');
+      setCity('');
       setEmoji(EMOJIS[0]);
       setColor(COLORS[0]);
     } else {
@@ -120,6 +122,15 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={100}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+              />
+
+              <input
+                type="text"
+                placeholder="City / location (optional)"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                maxLength={60}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
               />
 

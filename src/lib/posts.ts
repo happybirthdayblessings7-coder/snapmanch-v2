@@ -30,7 +30,7 @@ export async function attachPostRelations(rows: PostRow[]): Promise<Post[]> {
     .select('id, username, display_name, avatar_color')
     .in('id', userIds);
   const sansthasPromise = sansthaIds.length
-    ? supabase.from('sansthas').select('id, name, description, category, emoji, color, created_by, created_at').in('id', sansthaIds)
+    ? supabase.from('sansthas').select('id, name, description, category, city, emoji, color, created_by, created_at').in('id', sansthaIds)
     : Promise.resolve({ data: [] as Sanstha[], error: null });
 
   const [profilesRes, sansthasRes] = await Promise.all([profilesPromise, sansthasPromise]);

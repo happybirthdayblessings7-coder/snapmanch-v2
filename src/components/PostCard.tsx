@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2 } from 'lucide-react';
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag } from 'lucide-react';
 import Avatar from '@/components/Avatar';
+import ReportModal from '@/components/ReportModal';
 import type { Post, PostComment } from '@/lib/types';
 
 interface PostCardProps {
@@ -36,6 +37,7 @@ export default function PostCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const lastTap = useRef(0);
   const likeCount = post.post_likes?.length ?? 0;
   const commentCount = comments.length || post.comments?.[0]?.count || 0;
@@ -78,8 +80,8 @@ export default function PostCard({
             </p>
           </div>
         </button>
-        {isMine && (
-          <div className="relative">
+        {(() => {
+          const menuButton = (
             <button
               onClick={() => setMenuOpen((v) => !v)}
               className="p-2 rounded-full hover:bg-slate-100 transition"
@@ -87,10 +89,14 @@ export default function PostCard({
             >
               <MoreHorizontal className="w-5 h-5 text-slate-500" />
             </button>
-            {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
+          );
+          if (!menuOpen) return menuButton;
+          return (
+            <div className="relative">
+              {menuButton}
+              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
+                {isMine ? (
                   <button
                     onClick={() => {
                       setMenuOpen(false);
@@ -101,12 +107,35 @@ export default function PostCard({
                     <Trash2 className="w-4 h-4" />
                     Delete Post
                   </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
+                ) : (
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setReporting(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <Flag className="w-4 h-4" />
+                    Report post
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
+
+      {reporting && (
+        <ReportModal
+          title="this post"
+          onSubmit={async (reason, details) => {
+            const { reportPost } = await import('@/lib/reports');
+            await reportPost(post.id, reason, details);
+          }}
+          onClose={() => setReporting(false)}
+          onDone={() => setReporting(false)}
+        />
+      )}
 
       {confirming && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => !deleting && setConfirming(false)}>
