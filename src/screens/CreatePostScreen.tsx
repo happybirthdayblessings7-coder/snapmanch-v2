@@ -1,5 +1,5 @@
 import { useState, useRef, type ChangeEvent } from 'react';
-import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, Lock, Globe, Users, Home, CalendarLock, X } from 'lucide-react';
+import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, Lock, Globe, Users, Home, CalendarClock, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n';
@@ -352,7 +352,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
           <div className={`rounded-2xl border p-4 ${capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
             <button type="button" onClick={() => setCapsuleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
               <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <CalendarLock className={`w-4 h-4 ${capsuleOn ? 'text-amber-600' : 'text-slate-400'}`} />
+                <CalendarClock className={`w-4 h-4 ${capsuleOn ? 'text-amber-600' : 'text-slate-400'}`} />
                 {t('unlockDate')}
               </span>
               <span
