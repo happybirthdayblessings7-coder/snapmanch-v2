@@ -12,11 +12,17 @@ const sizeMap = {
   xl: 'w-20 h-20 text-2xl',
 };
 
+const isHex = (color: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.trim());
+
 export default function Avatar({ name, color, size = 'md', ring = false }: AvatarProps) {
   const initial = name?.charAt(0).toUpperCase() || '?';
+  const bg = isHex(color)
+    ? { backgroundColor: color.trim(), backgroundImage: 'none' }
+    : undefined;
   const inner = (
     <div
-      className={`${sizeMap[size]} rounded-full bg-gradient-to-tr ${color} flex items-center justify-center font-bold text-white select-none shrink-0`}
+      className={`${sizeMap[size]} rounded-full bg-gradient-to-tr ${isHex(color) ? '' : color} flex items-center justify-center font-bold text-white select-none shrink-0`}
+      style={bg}
     >
       {initial}
     </div>

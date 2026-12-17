@@ -8,6 +8,7 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [city, setCity] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,11 @@ export default function AuthScreen() {
           email: email.trim(),
           password,
           options: {
-            data: { username: cleanUsername, display_name: displayName.trim() || cleanUsername },
+            data: {
+              username: cleanUsername,
+              display_name: displayName.trim() || cleanUsername,
+              city: city.trim() || null,
+            },
           },
         });
         if (signUpError) throw signUpError;
@@ -60,6 +65,7 @@ export default function AuthScreen() {
               id: newUser.id,
               username: cleanUsername,
               display_name: displayName.trim() || cleanUsername,
+              city: city.trim() || null,
             });
             if (insertError) console.error('Profile fallback insert failed:', insertError.message);
           }
@@ -111,6 +117,15 @@ export default function AuthScreen() {
                 placeholder="Full name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+              />
+              <input
+                type="text"
+                placeholder="City (optional)"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                maxLength={60}
+                autoComplete="address-level2"
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
               />
             </>

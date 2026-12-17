@@ -19,6 +19,8 @@
 - Mood filter: one-tap chips (Celebration, Daily Life, Inspiration, Local Update, Travel) above feed.
 - Family-only posts show a subtle lock badge; Time Capsules render blurred with "Unlocks on [date]" label until unlock.
 - Empty feed state has a "Create First Snap" quick-action; search empty state only when truly empty.
+- **New Community modal**: "Pick an icon" = 100+ curated emojis in a clean 8-column scrollable grid (capped ~half modal height via max-h + overflow-y-auto); "Pick a color" = 24 vibrant gradient swatches plus a "+" tile opening native `<input type="color">` for custom hex. Community Avatar component renders custom hex values correctly alongside preset gradient classes.
+- **Sign Up form**: optional "City (optional)" field under full name; saved to `profiles.city` at signup so city appears on profile and feeds Local Help immediately.
 
 ## Decisions, constraints & rationale
 
@@ -30,10 +32,10 @@
 - **Notifications**: real panel covering likes, comments, follows, family additions, help responses; unread dots; mark-all-read.
 - **Local Help**: Urgent toggle + Urgent/Open/Resolved filters; "I helped" button notifies owner; Verified Helper badge for users who've helped.
 - **Profile**: city field in edit form, follower/following/post counts, WhatsApp "Share Invite" with prefilled SnapManch invite link.
+- **Signup**: city captured on both paths — the DB profile-creation trigger was updated to persist the city passed at signup (previously ignored it), alongside the existing client-side fallback that creates a `profiles` row if the trigger misses.
 - **Reports**: write-only from client (no read-back) for tamper resistance; posts reported 3+ times auto-hidden from feeds; moderation review flow is future work.
 - **Stories**: rows can't join `profiles` via FK (they reference `auth.users`); fetch profiles separately to avoid PostgREST 400.
 - **Search**: case-insensitive `.ilike` on `full_name`/`username`; own user included in own results intentionally.
-- **Signup fallback**: client-side fallback creates a `profiles` row if the DB trigger misses.
 - Standing practice: validate Supabase env config before client instantiation and fail gracefully; run typecheck + build after changes; UI can't be self-tested here — ask user to smoke-test in preview.
 - A `.bolt/prompt` may carry authoritative user instructions; none is currently in effect.
 
@@ -42,4 +44,4 @@
 - Assumption: public anon key client-side is fine (standard Supabase pattern); RLS is the security boundary.
 - Unresolved: intended auth methods (email/password vs. OAuth), seed/demo content needs, full Community entity scope, moderation review flow design.
 - Unresolved: deeper branding beyond green/white — no typography or design-system decisions captured.
-- Pending user preview confirmation: Part 3 features (i18n toggle, notifications, Family Circle, Time Capsules, mood filter, Local Help upgrades, Share Invite); build verified clean as of last pass.
+- Pending user preview confirmation: latest edits (community icon/color pickers, signup city field) plus earlier Part 3 features (i18n toggle, notifications, Family Circle, Time Capsules, mood filter, Local Help upgrades, Share Invite); build verified clean as of last pass.

@@ -3,14 +3,45 @@ import { Plus, Loader2, X } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import type { Sanstha } from '@/lib/types';
 
-const EMOJIS = ['✨', '📸', '🎨', '🎭', '🏃', '🍜', '🎵', '📚', '🌱', '💻', '🎬', '🧗'];
+const EMOJIS = [
+  '✨', '📸', '🎨', '🎭', '🏃', '🍜', '🎵', '📚', '🌱', '💻', '🎬', '🧗',
+  '🔥', '🌍', '⚽', '🏏', '🧘', '🍛', '☕', '🛕', '🕌', '⛪', '🎉', '🎊',
+  '💐', '🌸', '🌻', '🌳', '🏔️', '🏖️', '🚴', '🚗', '✈️', '🛶', '🎣', '🏍️',
+  '🏋️', '🤸', '⛹️', '🎾', '🏸', '🏐', '🏈', '🎱', '🏓', '🛹', '⛷️', '🏄',
+  '🐘', '🦋', '🐦', '🐬', '🦚', '🐈', '🐕', '🐝', '🦜', '🐢', '🦔', '🐧',
+  '🍎', '🥗', '🍲', '🍕', '🍓', '🥭', '🥑', '🍫', '🍩', '🧁', '🍯', '🥘',
+  '🎸', '🥁', '🎻', '🎹', '🎤', '🎧', '📻', '🎺', '🪘', '🪕', '🪈', '🖼️',
+  '📷', '🎥', '📺', '🎙️', '💡', '🔋', '🛠️', '🪚', '⚙️', '🔬', '🧪', '🔭',
+  '✏️', '🖌️', '📝', '📖', '🗓️', '📍', '🗺️', '🧭', '💰', '🛍️', '🎁', '🏅',
+  '❤️', '🧡', '💛', '💚', '💙', '💜', '⭐', '🌈', '☀️', '🌙', '⚡', '❄️',
+];
 const COLORS = [
   'from-teal-600 to-teal-800',
   'from-teal-600 to-emerald-700',
   'from-amber-500 to-orange-600',
   'from-teal-700 to-amber-600',
   'from-emerald-600 to-teal-700',
+  'from-rose-500 to-red-700',
+  'from-sky-500 to-blue-700',
+  'from-violet-500 to-purple-700',
+  'from-fuchsia-500 to-pink-700',
+  'from-lime-500 to-green-700',
+  'from-yellow-400 to-amber-600',
+  'from-cyan-500 to-teal-700',
+  'from-indigo-500 to-indigo-800',
+  'from-orange-500 to-red-600',
+  'from-green-500 to-emerald-800',
+  'from-pink-500 to-rose-700',
+  'from-blue-500 to-cyan-700',
+  'from-purple-500 to-fuchsia-800',
+  'from-red-500 to-orange-700',
+  'from-teal-400 to-cyan-700',
+  'from-stone-500 to-stone-800',
+  'from-amber-600 to-yellow-700',
+  'from-emerald-400 to-teal-600',
+  'from-blue-400 to-indigo-700',
 ];
+const CUSTOM_COLOR = 'from-slate-400 to-slate-600';
 
 interface SansthaBarProps {
   sansthas: Sanstha[];
@@ -26,6 +57,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
   const [city, setCity] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [color, setColor] = useState(COLORS[0]);
+  const [customColor, setCustomColor] = useState('#0d9488');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +65,8 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const ok = await onCreate(name.trim(), emoji, color, description.trim(), city.trim());
+    const finalColor = color === CUSTOM_COLOR ? customColor : color;
+    const ok = await onCreate(name.trim(), emoji, finalColor, description.trim(), city.trim());
     setBusy(false);
     if (ok) {
       setShowModal(false);
@@ -42,6 +75,7 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
       setCity('');
       setEmoji(EMOJIS[0]);
       setColor(COLORS[0]);
+      setCustomColor('#0d9488');
     } else {
       setError('Could not create that community — the name may already exist.');
     }
@@ -136,14 +170,14 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
 
               <div>
                 <p className="text-xs font-medium text-slate-500 mb-2">Pick an icon</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-8 gap-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-2">
                   {EMOJIS.map((e) => (
                     <button
                       type="button"
                       key={e}
                       onClick={() => setEmoji(e)}
-                      className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center transition ${
-                        emoji === e ? 'bg-teal-100 ring-2 ring-teal-500' : 'bg-slate-100 hover:bg-slate-200'
+                      className={`h-9 w-9 rounded-lg text-lg flex items-center justify-center transition ${
+                        emoji === e ? 'bg-teal-100 ring-2 ring-teal-500' : 'bg-white hover:bg-slate-200'
                       }`}
                     >
                       {e}
@@ -154,17 +188,35 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
 
               <div>
                 <p className="text-xs font-medium text-slate-500 mb-2">Pick a color</p>
-                <div className="flex gap-2.5">
+                <div className="grid grid-cols-8 gap-2 max-h-48 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-2">
                   {COLORS.map((c) => (
                     <button
                       type="button"
                       key={c}
                       onClick={() => setColor(c)}
-                      className={`w-9 h-9 rounded-full bg-gradient-to-tr ${c} transition ${
+                      className={`w-8 h-8 rounded-full bg-gradient-to-tr ${c} transition ${
                         color === c ? 'ring-2 ring-offset-2 ring-teal-900 scale-110' : ''
                       }`}
                     />
                   ))}
+                  <label
+                    className={`w-8 h-8 rounded-full bg-gradient-to-tr ${CUSTOM_COLOR} flex items-center justify-center cursor-pointer relative transition ${
+                      color === CUSTOM_COLOR ? 'ring-2 ring-offset-2 ring-teal-900 scale-110' : ''
+                    }`}
+                    title="Custom color"
+                  >
+                    <span className="text-white text-sm leading-none">+</span>
+                    <input
+                      type="color"
+                      value={customColor}
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        setColor(CUSTOM_COLOR);
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      aria-label="Pick a custom color"
+                    />
+                  </label>
                 </div>
               </div>
 
