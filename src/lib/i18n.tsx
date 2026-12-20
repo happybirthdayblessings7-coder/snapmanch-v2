@@ -572,4 +572,15 @@ const MOOD_LABELS: Record<'en' | 'hi', Record<Mood, string>> = {
   },
 };
 
-export
+export function moodLabel(lang: Lang, mood: Mood): string {
+  const dict = MOOD_LABELS[lang === 'hi' ? 'hi' : 'en'];
+  return dict[mood] ?? MOOD_LABELS.en[mood];
+}
+
+export const MOOD_EMOJI: Record<Mood, string> = {
+  celebration: '🎉',
+  daily: '☀️',
+  inspiration: '✨',
+  local: '📍',
+  travel: '🧳',
+};
