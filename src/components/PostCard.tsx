@@ -10,7 +10,7 @@ interface PostCardProps {
   comments: PostComment[];
   likedByMe: boolean;
   currentUserId: string;
-  onToggleLike: (postId: string, liked: boolean) => void;
+  onToggleLike: (postId: string, liked: boolean) ="> void;
   onAddComment: (postId: string, body: string) => Promise<void>;
   onOpenComments: (post: Post) => void;
   onShare: (post: Post) => Promise<void>;
@@ -19,8 +19,8 @@ interface PostCardProps {
   formatTime: (iso: string) => string;
 }
 
-function formatCountdown(targetIso: string, now: number) {
-  const diff = new Date(targetIso).getTime() - now;
+function getCountdown(iso: string, now: number) {
+  const diff = new Date(iso).getTime() - now;
   if (diff <= 0) return null;
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(mins / 60);
@@ -47,7 +47,7 @@ export default function PostCard({
   const lastTap = useRef(0);
   const [now, setNow] = useState(Date.now());
   const locked = !!post.unlock_at && new Date(post.unlock_at).getTime() > now;
-  const countdown = locked && post.unlock_at ? formatCountdown(post.unlock_at, now) : null;
+  const countdown = locked && post.unlock_at ? getCountdown(post.unlock_at, now) : null;
 
   useEffect(() => {
     if (!post.unlock_at && !post.scheduled_at) return;
@@ -78,26 +78,17 @@ export default function PostCard({
   }, [likedByMe, onToggleLike, post.id]);
 
   async function toggleTranslate() {
-    if (translated !== null) {
-      setTranslated(null);
-      return;
-    }
+    if (translated !== null) { setTranslated(null); return; }
     if (!post.caption) return;
     setTranslating(true);
     try {
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(post.caption.slice(0, 480))}&langpair=en|${lang}`;
-      const res = await fetch(url);
+      const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(post.caption.slice(0, 480))}&langpair=en|${lang}`);
       const data = await res.json();
       const text = data?.responseData?.translatedText;
-      if (typeof text === 'string' && text && !/^MYMEMORY WARNING/i.test(text)) {
-        setTranslated(text);
-      } else {
-        setTranslated(null);
-        alert(t('translateFailed'));
-      }
+      if (typeof text === 'string' && text && !/^MYMEMORY WARNING/i.test(text)) setTranslated(text);
+      else { setTranslated(null); alert(t('translateFailed')); }
     } catch {
-      setTranslated(null);
-      alert(t('translateFailed'));
+      setTranslated(null); alert(t('translateFailed'));
     } finally {
       setTranslating(false);
     }
@@ -122,38 +113,28 @@ export default function PostCard({
       )}
       <div className="flex items-center gap-3 px-4 py-2.5">
         <button onClick={() => author && onOpenProfile(author.id)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-          <Avatar name={author?.username ?? '?'} color={author?.avatar_color ?? 'from-teal-600 to-teal-800'} size="md" ring />
+          <Avatar '?'} 'from-teal-600 ?? color="{author?.avatar_color" name="{author?.username" ring size="md" to-teal-800'}/>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-teal-900 leading-tight truncate">{author?.display_name || author?.username || 'Unknown'}</p>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
-              {post.visibility === 'family' && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0"><Lock className="w-2.5 h-2.5" />{t('family')}</span>
-              )}
+              {post.visibility === 'family' && <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0"><Lock className="w-2.5 h-2.5"/>{t('family')}</span>}
               {moodKey && <span className="shrink-0">{MOOD_EMOJI[moodKey]} {moodLabel(lang, moodKey)}</span>}
               {post.sanstha && <span className="truncate">{post.sanstha.emoji} {post.sanstha.name} ·</span>}
-              {scheduled && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0"><Clock className="w-2.5 h-2.5" />{t('scheduled')}</span>
-              )}
+              {scheduled && <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0"><Clock className="w-2.5 h-2.5"/>{t('scheduled')}</span>}
               <span className="shrink-0">{formatTime(post.created_at)}</span>
             </div>
           </div>
         </button>
         <div className="relative">
-          <button onClick={() => setMenuOpen((v) => !v)} className="p-2 rounded-full hover:bg-slate-100 transition" aria-label="Post options">
-            <MoreHorizontal className="w-5 h-5 text-slate-500" />
-          </button>
+          <button onClick={() => setMenuOpen((v) => !v)} className="p-2 rounded-full hover:bg-slate-100 transition" aria-label="Post options"><MoreHorizontal className="w-5 h-5 text-slate-500"/></button>
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
                 {isMine ? (
-                  <button onClick={() => { setMenuOpen(false); setConfirming(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition">
-                    <Trash2 className="w-4 h-4" />Delete Post
-                  </button>
+                  <button onClick={() => { setMenuOpen(false); setConfirming(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"><Trash2 className="w-4 h-4"/>Delete Post</button>
                 ) : (
-                  <button onClick={() => { setMenuOpen(false); setReporting(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
-                    <Flag className="w-4 h-4" />Report post
-                  </button>
+                  <button onClick={() => { setMenuOpen(false); setReporting(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"><Flag className="w-4 h-4"/>Report post</button>
                 )}
               </div>
             </>
@@ -161,36 +142,19 @@ export default function PostCard({
         </div>
       </div>
 
-      {reporting && (
-        <ReportModal
-          title="this post"
-          onSubmit={async (reason, details) => {
-            const { reportPost } = await import('@/lib/reports');
-            await reportPost(post.id, reason, details);
-          }}
-          onClose={() => setReporting(false)}
-          onDone={() => setReporting(false)}
-        />
-      )}
+      {reporting && <ReportModal (r, onSubmit="{async" title="this post"> { const { reportPost } = await import('@/lib/reports'); await reportPost(post.id, r, d); }} onClose={() => setReporting(false)} onDone={() => setReporting(false)} />}
 
       {confirming && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => !deleting && setConfirming(false)}>
           <div className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0"><Trash2 className="w-5 h-5 text-red-600" /></div>
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0"><Trash2 className="w-5 h-5 text-red-600"/></div>
               <h3 className="text-base font-bold text-teal-900">Delete this post?</h3>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">This post, along with its likes and comments, will be gone for good.</p>
             <div className="flex gap-2 mt-5">
-              <button
-                onClick={async () => {
-                  setDeleting(true);
-                  try { await onDelete(post.id); } finally { setDeleting(false); setConfirming(false); }
-                }}
-                disabled={deleting}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}{deleting ? 'Deleting…' : 'Delete'}
+              <button onClick={async () => { setDeleting(true); try { await onDelete(post.id); } finally { setDeleting(false); setConfirming(false); } }} disabled={deleting} className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60">
+                {deleting && <Loader2 className="w-4 h-4 animate-spin"/>}{deleting ? 'Deleting…' : 'Delete'}
               </button>
               <button onClick={() => setConfirming(false)} disabled={deleting} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60">Cancel</button>
             </div>
@@ -199,23 +163,4 @@ export default function PostCard({
       )}
 
       {post.image_url ? (
-        <div className="relative select-none" onClick={handleImageTap}>
-          <img src={post.image_url} alt={post.caption ?? 'Post'} className={`w-full aspect-[4/5] object-cover bg-slate-100 transition duration-500 ${locked ? 'blur-xl scale-110' : ''}`} loading="lazy" draggable={false} />
-          {locked && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 px-4 text-center">
-              <div className="flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold text-teal-900 shadow">
-                <CalendarClock className="w-4 h-4 text-amber-600" />{countdown || `${t('unlocksOn')} ${unlockDateText}`}
-              </div>
-              {countdown && <span className="rounded-full bg-black/50 px-2.5 py-0.5 text-[10px] font-semibold text-white">{t('unlocksOn')} {unlockDateText}</span>}
-            </div>
-          )}
-          {burst && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><Heart className="w-24 h-24 text-white fill-white drop-shadow-lg animate-like-burst" /></div>
-          )}
-        </div>
-      ) : (
-        <div className="relative px-5 py-8 select-none bg-gradient-to-br from-white via-teal-50/40 to-amber-50/40" onClick={handleImageTap}>
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500" />
-          {locked ? (
-            <div className="flex flex-col items-center gap-1.5 py-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center"><Lock className="w-6 h-6 text-amber-
+        <div className="relative select-none" onClick={handleImage
