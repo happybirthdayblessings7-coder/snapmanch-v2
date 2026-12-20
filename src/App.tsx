@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Home, Plus, User, Camera, Heart, LifeBuoy, ChevronDown } from 'lucide-react';
+import { Home, Plus, User, Camera, Heart, LifeBuoy, ChevronDown, Mic } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { I18nProvider, useI18n, LANGUAGES } from '@/lib/i18n';
+import { BuzurgProvider, useBuzurg } from '@/context/BuzurgContext';
+import GoogleTranslate from '@/components/GoogleTranslate';
 import AuthScreen from '@/screens/AuthScreen';
 import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
@@ -16,7 +18,8 @@ type Tab = 'home' | 'help' | 'profile';
 
 function Shell() {
   const { session, profile: myProfile, loading } = useAuth();
-  const { t, lang, setLang } = useI18n();  const [tab, setTab] = useState<Tab>('home');
+  const { t, lang, setLang } = useI18n();
+  const { buzurg, setBuzurg } = useBuzurg();  const [tab, setTab] = useState<Tab>('home');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [sansthas, setSansthas] = useState<Sanstha[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -49,26 +52,24 @@ function Shell() {
   if (!session) return <AuthScreen />;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
+      <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className={`flex items-center justify-between px-4 py-3 gap-2 ${buzurg ? 'py-4' : ''}`}>
           <Logo size={28} withWordmark />
           <div className="flex items-center gap-3">
-            <div className="relative">
-              <select
-                value={lang}
-                onChange={(e) => setLang(e.target.value as typeof lang)}
-                aria-label="Language"
-                className="appearance-none rounded-full border border-teal-200 bg-teal-50 pl-3 pr-7 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 active:scale-95 outline-none focus:ring-2 focus:ring-teal-200 cursor-pointer"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-teal-700 pointer-events-none" />
-            </div>
+            <GoogleTranslate />
+            <button
+              onClick={() => setBuzurg(!buzurg)}
+              aria-pressed={buzurg}
+              title={t('buzurgMode')}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition border ${
+                buzurg
+                  ? 'bg-amber-500 border-amber-500 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              👁 {t('buzurgMode')}
+            </button>
             <button onClick={() => setShowNotifications(true)} aria-label={t('notifications')} className="relative">
               <Heart className="w-6 h-6 text-teal-900" />
             </button>
@@ -76,6 +77,18 @@ function Shell() {
           </div>
         </div>
       </header>
+
+      {buzurg && (
+        <div className="sticky top-[57px] z-30 bg-amber-50 border-b border-amber-200 px-4 py-3">
+          <button
+            onClick={() => setShowCreate(true)}
+            className="w-full flex items-center justify-center gap-3 rounded-2xl bg-amber-500 py-5 text-lg font-bold text-white shadow-lg shadow-amber-500/30 transition active:scale-[0.98] hover:bg-amber-600"
+          >
+            <Mic className="w-7 h-7" />
+            {t('voicePost')}
+          </button>
+        </div>
+      )}
 
       {showCreate ? (
         <CreatePostScreen
@@ -170,9 +183,11 @@ function Shell() {
 export default function App() {
   return (
     <I18nProvider>
-      <AuthProvider>
-        <Shell />
-      </AuthProvider>
+      <BuzurgProvider>
+        <AuthProvider>
+          <Shell />
+        </AuthProvider>
+      </BuzurgProvider>
     </I18nProvider>
   );
 }

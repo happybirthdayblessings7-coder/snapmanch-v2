@@ -46,6 +46,8 @@ export interface Post {
   unlock_at: string | null;
   scheduled_at: string | null;
   family_id: string | null;
+  is_notice: boolean;
+  event_code: string | null;
   created_at: string;
   profile: PostAuthor | null;
   sanstha: Sanstha | null;

@@ -133,6 +133,11 @@ export default function PostCard({
                   {t('scheduled')}
                 </span>
               )}
+              {post.is_notice && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 px-1.5 font-bold shrink-0">
+                  📢 {t('notice')}
+                </span>
+              )}
               <span className="shrink-0">{formatTime(post.created_at)}</span>
             </div>
           </div>

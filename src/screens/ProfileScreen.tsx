@@ -10,6 +10,9 @@ import PostModal from '@/components/PostModal';
 import FamilyPanel from '@/components/FamilyPanel';
 import FamilyGroupsPanel from '@/components/FamilyGroupsPanel';
 import SansthaMembersPanel from '@/components/SansthaMembersPanel';
+import EventAlbumsPanel from '@/components/EventAlbumsPanel';
+import { LegalLinkList } from '@/screens/LegalPage';
+import { useBuzurg } from '@/context/BuzurgContext';
 import type { Post, Profile as ProfileType, Sanstha } from '@/lib/types';
 
 interface ProfileScreenProps {
@@ -23,6 +26,7 @@ type ProfileTab = 'posts' | 'family' | 'communities' | 'capsules' | 'scheduled';
 export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenProps) {
   const { session, profile: myProfile, refreshProfile, signOut } = useAuth();
   const { t } = useI18n();
+  const { buzurg, setBuzurg } = useBuzurg();
   const currentUserId = session?.user.id ?? '';
   const targetId = viewingUserId ?? currentUserId;
   const isMe = targetId === currentUserId;
@@ -266,6 +270,27 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
             <div className="pt-4 mt-2 border-t border-slate-200">
               <button
                 type="button"
+                onClick={() => setBuzurg(!buzurg)}
+                className={`w-full flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-semibold transition ${
+                  buzurg ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>👁 {t('buzurgMode')}</span>
+                <span className={`relative inline-block h-5 w-9 rounded-full transition ${buzurg ? 'bg-amber-500' : 'bg-slate-300'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${buzurg ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+              <p className="text-[11px] text-slate-400 mt-1">{t('buzurgHint')}</p>
+            </div>
+
+            <div className="pt-4 mt-2 border-t border-slate-200">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">Legal & Support</p>
+              <LegalLinkList />
+            </div>
+
+            <div className="pt-4 mt-2 border-t border-slate-200">
+              <button
+                type="button"
                 onClick={() => setConfirmDelete(true)}
                 className="w-full rounded-lg border border-red-200 bg-red-50 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-100 transition"
               >
@@ -391,6 +416,16 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                 ))}
               </ul>
             )}
+          </div>
+        )}
+
+        {tab === 'communities' && isMe && (
+          <div className="border-t-8 border-slate-50">
+            <div className="px-4 pt-5 pb-1">
+              <h3 className="text-base font-bold text-teal-900">{t('eventAlbums')}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Share a QR code so guests can add photos to an album.</p>
+            </div>
+            <EventAlbumsPanel onToast={onToast} />
           </div>
         )}
 

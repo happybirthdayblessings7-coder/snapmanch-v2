@@ -92,3 +92,59 @@ html, body, #root {
     height: auto !important;
   }
 }
+/* Buzurg Mode (elder-friendly): larger text, bigger touch targets */
+html.buzurg {
+  font-size: 20px;
+}
+html.buzurg body {
+  line-height: 1.7;
+}
+html.buzurg button,
+html.buzurg select,
+html.buzurg input,
+html.buzurg textarea {
+  min-height: 48px;
+}
+html.buzurg .buzurg-hide {
+  display: none !important;
+}
+html.buzurg .buzurg-voice {
+  display: flex !important;
+}
+
+/* Large voice-post button, hidden unless Buzurg Mode is on */
+.buzurg-voice {
+  display: none;
+}
+
+/* Google Translate: hide intrusive banner/tooltip, keep layout stable */
+body {
+  top: 0 !important;
+}
+.goog-te-banner-frame,
+.goog-te-balloon-frame {
+  display: none !important;
+}
+.goog-tooltip:hover .goog-tooltip,
+.goog-text-highlight {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+#google-translate-holder .goog-te-combo {
+  max-width: 150px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #115e59;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+}
+
+/* RTL support when Google Translate switches to Arabic/Urdu etc. */
+html[dir='rtl'] body {
+  text-align: right;
+}
+html[dir='rtl'] .rtl-flip {
+  transform: scaleX(-1);
+}
