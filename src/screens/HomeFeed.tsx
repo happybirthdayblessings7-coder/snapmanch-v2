@@ -7,6 +7,7 @@ import { useI18n, MOODS, moodLabel, MOOD_EMOJI } from '@/lib/i18n';
 import { searchPublicSansthas, createSansthaWithPrivacy } from '@/lib/groups';
 import { hiddenPostIds } from '@/lib/reports';
 import SansthaBar from '@/components/SansthaBar';
+import SansthaMembersPanel from '@/components/SansthaMembersPanel';
 import StoriesBar from '@/components/StoriesBar';
 import PostCard from '@/components/PostCard';
 import CommentsModal from '@/components/CommentsModal';
@@ -27,6 +28,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   const { session, profile } = useAuth();
   const { t, lang } = useI18n();
   const [filterId, setFilterId] = useState<string | null>(null);
+  const [activeSanstha, setActiveSanstha] = useState<Sanstha | null>(null);
   const [moodFilter, setMoodFilter] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [comments, setComments] = useState<Record<string, PostComment[]>>({});
@@ -38,6 +40,33 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   const [searchTab, setSearchTab] = useState<'people' | 'communities'>('people');
   const [searching, setSearching] = useState(false);
   const [communityTab, setCommunityTab] = useState<'feed' | 'notices'>('feed');
+
+  useEffect(() => {
+    if (!filterId) {
+      setActiveSanstha(null);
+      return;
+    }
+    const local =
+      sansthas.find((s) => s.id === filterId) ??
+      communityResults.find((s) => s.id === filterId) ??
+      null;
+    if (local) {
+      setActiveSanstha(local);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('sansthas')
+      .select('*')
+      .eq('id', filterId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setActiveSanstha((data as Sanstha) ?? null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filterId, sansthas, communityResults]);
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
@@ -331,140 +360,3 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                       setFilterId(s.id);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
-                  >
-                    <Avatar name={s.name} color={s.color} size="md" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-teal-900 truncate">{s.emoji} {s.name}</p>
-                      <p className="text-xs text-slate-400 truncate">{[s.category, s.city].filter(Boolean).join(' · ')}</p>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : (
-        <>
-          <StoriesBar
-            currentUserId={userId}
-            currentUser={
-              profile
-                ? { username: profile.username, displayName: profile.display_name ?? profile.username, avatarColor: profile.avatar_color }
-                : null
-            }
-            onOpenProfile={onOpenProfile}
-            onToast={onToast}
-          />
-          <SansthaBar
-            sansthas={sansthas}
-            activeId={filterId}
-            onSelect={(id) => {
-              setFilterId(id);
-              setCommunityTab('feed');
-            }}
-            onCreate={createSanstha}
-            currentUserId={userId}
-            onToast={onToast}
-            onSansthaCreated={onSansthaCreated}
-          />
-
-          {filterId && (
-            <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2">
-              {(['feed', 'notices'] as const).map((key) => (
-                <button
-                  key={key}
-                  onClick={() => setCommunityTab(key)}
-                  className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition ${
-                    communityTab === key ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {key === 'feed' ? t('communityOrg') : `📢 ${t('notices')}`}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Mood filter */}
-          <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setMoodFilter(null)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                moodFilter === null ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {t('allMoods')}
-            </button>
-            {MOODS.map((m) => (
-              <button
-                key={m}
-                onClick={() => setMoodFilter(moodFilter === m ? null : m)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  moodFilter === m ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {MOOD_EMOJI[m]} {moodLabel(lang, m)}
-              </button>
-            ))}
-          </div>
-
-          {loading ? (
-            <div className="flex justify-center py-16">
-              <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
-            </div>
-          ) : feedPosts.length === 0 ? (
-            <div className="text-center py-20 px-6">
-              <p className="text-4xl mb-3">{communityTab === 'notices' ? '📢' : filterId ? '🪹' : '📷'}</p>
-              <p className="text-base font-semibold text-teal-900">
-                {communityTab === 'notices' ? t('noNotices') : filterId ? t('noSnapsInCommunity') : t('feedEmpty')}
-              </p>
-              <p className="text-sm text-slate-500 mt-1">
-                {communityTab === 'notices' ? t('noNoticesHint') : filterId ? t('beFirst') : t('feedEmptyHint')}
-              </p>
-              {!filterId && onCreateClick && (
-                <button
-                  onClick={onCreateClick}
-                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800"
-                >
-                  <Camera className="w-4 h-4" />
-                  {t('createFirstSnap')}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div>
-              {feedPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  comments={comments[post.id] ?? []}
-                  likedByMe={post.post_likes.some((l) => l.user_id === userId)}
-                  currentUserId={userId}
-                  onToggleLike={toggleLike}
-                  onAddComment={addComment}
-                  onOpenComments={setOpenComments}
-                  onShare={sharePost}
-                  onDelete={deletePost}
-                  onOpenProfile={onOpenProfile}
-                  formatTime={formatTime}
-                />
-              ))}
-            </div>
-          )}
-
-          {openComments && (
-            <CommentsModal
-              post={openComments}
-              comments={openCommentsList}
-              currentUserId={userId}
-              onClose={() => setOpenComments(null)}
-              onAdd={addComment}
-              onDelete={deleteComment}
-              onOpenProfile={onOpenProfile}
-              formatTime={formatTime}
-            />
-          )}
-        </>
-      )}
-    </div>
-  );
-}
