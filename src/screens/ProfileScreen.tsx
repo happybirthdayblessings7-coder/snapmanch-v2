@@ -1,5 +1,32 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
-import { Loader2, LogOut, Grid3X3, Camera, Check, X, AlertTriangle, UserPlus, UserCheck, Home, Users, Clock, MapPin, Share2, Lock, CalendarClock, Trash2, Bookmark, BadgeCheck, MoreHorizontal, Flag, Ban, VolumeX, Moon, Sun, IdCard } from 'lucide-react';
+import {
+  Loader2,
+  LogOut,
+  Grid3X3,
+  Camera,
+  Check,
+  X,
+  AlertTriangle,
+  UserPlus,
+  UserCheck,
+  Home,
+  Users,
+  Clock,
+  MapPin,
+  Share2,
+  Lock,
+  CalendarClock,
+  Trash2,
+  Bookmark,
+  BadgeCheck,
+  MoreHorizontal,
+  Flag,
+  Ban,
+  VolumeX,
+  Moon,
+  Sun,
+  IdCard,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useFollow } from '@/lib/follows';
@@ -44,6 +71,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   const [posts, setPosts] = useState<Post[]>([]);
   const [savedPosts, setSavedPosts] = useState<Post[] | null>(null);
   const [mySansthas, setMySansthas] = useState<Sanstha[]>([]);
+  const [sansthaRoles, setSansthaRoles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState('');
@@ -80,16 +108,54 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
         )
         .eq('user_id', targetId)
         .order('created_at', { ascending: false }),
-      isMe
-        ? supabase.from('sansthas').select('*').eq('created_by', targetId).order('created_at', { ascending: false })
-        : Promise.resolve({ data: [] as Sanstha[] | null, error: null }),
+      supabase
+        .from('sansthas')
+        .select('*')
+        .eq('created_by', targetId)
+        .order('created_at', { ascending: false }),
     ]);
+
     setProfile(profileRes.data ?? null);
     if (postsRes.data) setPosts(await attachPostRelations(postsRes.data as unknown as PostRow[]));
     else setPosts([]);
-    if (sansthaRes.data) setMySansthas(sansthaRes.data);
+
+    const createdList: Sanstha[] = sansthaRes.data ?? [];
+    const roleMap: Record<string, string> = {};
+    for (const s of createdList) {
+      roleMap[s.id] = 'Owner / Admin';
+    }
+
+    let allSansthas: Sanstha[] = [...createdList];
+    const { data: memberRows } = await supabase
+      .from('sanstha_members')
+      .select('sanstha_id, role')
+      .eq('user_id', targetId);
+
+    if (memberRows && memberRows.length > 0) {
+      const joinedIds = memberRows
+        .map((m: { sanstha_id: string; role?: string }) => {
+          if (m.sanstha_id && !roleMap[m.sanstha_id]) {
+            roleMap[m.sanstha_id] = m.role ? m.role : 'Member';
+          }
+          return m.sanstha_id;
+        })
+        .filter((id: string) => id && !createdList.some((c) => c.id === id));
+
+      if (joinedIds.length > 0) {
+        const { data: joinedSansthas } = await supabase
+          .from('sansthas')
+          .select('*')
+          .in('id', joinedIds);
+        if (joinedSansthas) {
+          allSansthas = [...allSansthas, ...(joinedSansthas as Sanstha[])];
+        }
+      }
+    }
+
+    setMySansthas(allSansthas);
+    setSansthaRoles(roleMap);
     setLoading(false);
-  }, [session, targetId, isMe]);
+  }, [session, targetId]);
 
   useEffect(() => {
     load();
@@ -771,9 +837,16 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                 <p className="text-sm text-slate-500 mt-1">{t('beFirst')}</p>
               </div>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {mySansthas.map((s) => (
-                  <SansthaMembersPanel key={s.id} sanstha={s} onToast={onToast} />
+                  <li key={s.id} className="space-y-1">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                        {sansthaRoles[s.id] ?? (s.created_by === targetId ? 'Owner / Admin' : 'Member')}
+                      </span>
+                    </div>
+                    <SansthaMembersPanel sanstha={s} onToast={onToast} />
+                  </li>
                 ))}
               </ul>
             )}
