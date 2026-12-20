@@ -1,8 +1,9 @@
 import { useState, useRef, type ChangeEvent } from 'react';
-import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, Lock, Globe, Users, Home, CalendarClock, X } from 'lucide-react';
+import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, MicOff, Lock, Globe, Users, Home, CalendarClock, Clock, X, Gift, Heart, Mail } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n';
+import { useMyFamilyGroups } from '@/lib/groups';
 import Avatar from '@/components/Avatar';
 import type { Sanstha } from '@/lib/types';
 
@@ -18,7 +19,8 @@ type TabKey = 'photo' | 'text';
 
 export default function CreatePostScreen({ sansthas, onClose, onPosted }: CreatePostScreenProps) {
   const { profile } = useAuth();
-  const { t, lang } = useI18n();
+  const { t, lang, speechLang } = useI18n();
+  const { groups: familyGroups } = useMyFamilyGroups(profile?.id ?? null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TabKey>('photo');
   const [file, setFile] = useState<File | null>(null);
@@ -26,10 +28,14 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
   const [caption, setCaption] = useState('');
   const [audience, setAudience] = useState<Audience>('public');
   const [sansthaId, setSansthaId] = useState('');
+  const [familyId, setFamilyId] = useState('');
   const [mood, setMood] = useState('');
   const [capsuleOn, setCapsuleOn] = useState(false);
-  const [unlockDate, setUnlockDate] = useState('');
+  const [unlockAt, setUnlockAt] = useState('');
+  const [scheduleOn, setScheduleOn] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState('');
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,26 +86,54 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       setListening(false);
       return;
     }
-    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    const w = window as unknown as Record<string, unknown>;
+    const SR = (w.SpeechRecognition || w.webkitSpeechRecognition) as (new () => unknown) | undefined;
     if (!SR) {
       setError(t('micUnsupported'));
       return;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rec = new (SR as any)();
-    rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-    rec.continuous = false;
-    rec.interimResults = false;
-    rec.onresult = (e: { results: { 0: { 0: { transcript: string } } } }) => {
-      const spoken = e.results[0][0].transcript;
-      setCaption((prev) => (prev ? `${prev} ${spoken}` : spoken).slice(0, 500));
+    rec.lang = speechLang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (e: any) => {
+      let finalText = '';
+      let interimText = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const chunk = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalText += `${chunk} `;
+        else interimText += chunk;
+      }
+      if (finalText) {
+        setCaption((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${finalText}`.slice(0, 500));
+        setInterim('');
+      } else {
+        setInterim(interimText);
+      }
     };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onend = () => {
+      setListening(false);
+      setInterim('');
+    };
+    rec.onerror = (e: any) => {
+      setListening(false);
+      setInterim('');
+      if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+        setError(t('micDenied'));
+      } else if (e?.error === 'audio-capture') {
+        setError(t('micNoMic'));
+      } else if (e?.error !== 'aborted' && e?.error !== 'no-speech') {
+        setError(t('micUnsupported'));
+      }
+    };
     recognitionRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setError(t('micUnsupported'));
+    }
   }
 
   async function handlePostNow() {
@@ -117,8 +151,16 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       setError('Pick a community for a Community post, or switch the audience.');
       return;
     }
-    if (capsuleOn && !unlockDate) {
-      setError('Pick an unlock date for the time capsule.');
+    if (audience === 'family' && !familyId) {
+      setError('Pick a family group for a Family post, or switch the audience.');
+      return;
+    }
+    if (capsuleOn && !unlockAt) {
+      setError('Pick an unlock date and time for the time capsule.');
+      return;
+    }
+    if (scheduleOn && !scheduleAt) {
+      setError('Pick a date and time to schedule the post.');
       return;
     }
     setBusy(true);
@@ -146,8 +188,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
         caption: text,
         sanstha_id: audience === 'community' ? sansthaId : null,
         visibility: audience === 'family' ? 'family' : 'public',
+        family_id: audience === 'family' ? familyId : null,
         mood: mood || null,
-        unlock_at: capsuleOn && unlockDate ? new Date(`${unlockDate}T23:59:59`).toISOString() : null,
+        unlock_at: capsuleOn && unlockAt ? new Date(unlockAt).toISOString() : null,
+        scheduled_at: scheduleOn && scheduleAt ? new Date(scheduleAt).toISOString() : null,
       });
       if (insertError) throw insertError;
 
@@ -159,6 +203,25 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
   }
 
   const canPost = !busy && (tab === 'photo' ? !!file : !!caption.trim());
+
+  const capsuleTemplates: { label: string; icon: typeof Gift; days: number }[] = [
+    { label: t('tplBirthday'), icon: Gift, days: 365 },
+    { label: t('tplAnniversary'), icon: Heart, days: 730 },
+    { label: t('tplFuture'), icon: Mail, days: 90 },
+  ];
+
+  function applyTemplate(days: number) {
+    const d = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    setCapsuleOn(true);
+    setUnlockAt(d.toISOString().slice(0, 16));
+  }
+
+  const localNow = (() => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  })();
 
   const audienceOptions: { key: Audience; label: string; desc: string; icon: typeof Globe }[] = [
     { key: 'public', label: t('audiencePublic'), desc: t('audiencePublicDesc'), icon: Globe },
@@ -277,6 +340,9 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm outline-none resize-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition leading-relaxed placeholder:text-slate-400"
             />
             <p className="text-[11px] text-slate-400 text-right mt-1">{caption.length}/500</p>
+            {interim && (
+              <p className="text-xs text-teal-600 italic mt-1 animate-pulse">{interim}…</p>
+            )}
           </div>
 
           {/* Mood tags */}
@@ -327,28 +393,34 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             </p>
           </div>
 
-          {audience === 'community' && (
+          {audience === 'family' && (
             <div>
-              <label htmlFor="sanstha-select" className="text-sm font-semibold text-teal-900 block mb-2">
-                {t('selectCommunity')}
+              <label htmlFor="family-select" className="text-sm font-semibold text-teal-900 block mb-2">
+                {t('selectFamily')}
               </label>
-              <select
-                id="sanstha-select"
-                value={sansthaId}
-                onChange={(e) => setSansthaId(e.target.value)}
-                className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
-              >
-                <option value="">{t('noCommunity')}</option>
-                {sansthas.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.emoji} {s.name}
-                  </option>
-                ))}
-              </select>
+              {familyGroups.length === 0 ? (
+                <p className="text-xs text-slate-500 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5">
+                  {t('noFamilyGroups')}
+                </p>
+              ) : (
+                <select
+                  id="family-select"
+                  value={familyId}
+                  onChange={(e) => setFamilyId(e.target.value)}
+                  className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
+                >
+                  <option value="">{t('selectFamily')}</option>
+                  {familyGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.invite_code})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 
-          {/* Time capsule */}
+          {/* Time capsule: datetime + quick templates */}
           <div className={`rounded-2xl border p-4 ${capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
             <button type="button" onClick={() => setCapsuleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
               <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
@@ -366,15 +438,60 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             {capsuleOn && (
               <div className="mt-3">
                 <input
-                  type="date"
-                  value={unlockDate}
-                  min={new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => setUnlockDate(e.target.value)}
+                  type="datetime-local"
+                  value={unlockAt}
+                  min={localNow}
+                  onChange={(e) => setUnlockAt(e.target.value)}
                   className="w-full rounded-xl border border-amber-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition"
                 />
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {capsuleTemplates.map(({ label, icon: Icon, days }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => applyTemplate(days)}
+                      className="inline-flex items-center gap-1 rounded-full bg-white border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 transition"
+                    >
+                      <Icon className="w-3 h-3" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <p className="text-[11px] text-amber-700 mt-1.5 flex items-center gap-1">
                   <Lock className="w-3 h-3" />
                   {t('unlockHint')}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Schedule post */}
+          <div className={`rounded-2xl border p-4 ${scheduleOn ? 'border-teal-300 bg-teal-50/60' : 'border-slate-200 bg-white'}`}>
+            <button type="button" onClick={() => setScheduleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
+              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <Clock className={`w-4 h-4 ${scheduleOn ? 'text-teal-700' : 'text-slate-400'}`} />
+                {t('schedulePost')}
+              </span>
+              <span
+                className={`relative inline-block h-5 w-9 rounded-full transition ${scheduleOn ? 'bg-teal-600' : 'bg-slate-300'}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${scheduleOn ? 'left-[18px]' : 'left-0.5'}`}
+                />
+              </span>
+            </button>
+            {scheduleOn && (
+              <div className="mt-3">
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  min={localNow}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="w-full rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition"
+                />
+                <p className="text-[11px] text-teal-700 mt-1.5 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  {t('scheduleHint')}
                 </p>
               </div>
             )}
