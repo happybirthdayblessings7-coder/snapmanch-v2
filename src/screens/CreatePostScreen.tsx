@@ -1,9 +1,10 @@
-import { useState, useRef, type ChangeEvent } from 'react';
-import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, MicOff, Lock, Globe, Users, Home, CalendarClock, Clock, X, Gift, Heart, Mail } from 'lucide-react';
+import { useState, useRef, useEffect, type ChangeEvent } from 'react';
+import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, MicOff, Lock, Globe, Users, Home, CalendarClock, Clock, X, Gift, Heart, Mail, Megaphone, CalendarDays } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n';
 import { useMyFamilyGroups } from '@/lib/groups';
+import { getEventByCode, compressImage, type EventAlbum } from '@/lib/events';
 import Avatar from '@/components/Avatar';
 import type { Sanstha } from '@/lib/types';
 
@@ -36,10 +37,17 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
   const [scheduleAt, setScheduleAt] = useState('');
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
+  const [isNotice, setIsNotice] = useState(false);
+  const [event, setEvent] = useState<EventAlbum | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('event');
+    if (code) getEventByCode(code).then(setEvent);
+  }, []);
 
   const moodLabels: Record<string, string> = {
     celebration: t('moodCelebration'),
@@ -172,10 +180,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
 
       let imageUrl: string | null = null;
       if (tab === 'photo' && file) {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from('posts').upload(path, file, {
-          contentType: file.type,
+        const compressed = await compressImage(file);
+        const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error: uploadError } = await supabase.storage.from('posts').upload(path, compressed, {
+          contentType: 'image/jpeg',
           upsert: false,
         });
         if (uploadError) throw uploadError;
@@ -192,6 +200,8 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
         mood: mood || null,
         unlock_at: capsuleOn && unlockAt ? new Date(unlockAt).toISOString() : null,
         scheduled_at: scheduleOn && scheduleAt ? new Date(scheduleAt).toISOString() : null,
+        is_notice: isNotice && audience === 'community' && !!sansthaId,
+        event_code: event?.event_code ?? null,
       });
       if (insertError) throw insertError;
 
@@ -229,6 +239,9 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     { key: 'family', label: t('audienceFamily'), desc: t('audienceFamilyDesc'), icon: Home },
   ];
 
+  const selectedSanstha = sansthas.find((s) => s.id === sansthaId) ?? null;
+  const isSansthaAdmin = !!selectedSanstha && selectedSanstha.created_by === profile?.id;
+
   return (
     <div className="min-h-screen bg-white">
       <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
@@ -246,6 +259,19 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       </div>
 
       <div className="pb-10">
+        {event && (
+          <div className="mx-4 mt-4 flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
+            <CalendarDays className="w-5 h-5 text-amber-600 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-teal-900 truncate">{t('postingToEvent')}: {event.name}</p>
+              <p className="text-[11px] text-amber-700 font-mono">{event.event_code}</p>
+            </div>
+            <button onClick={() => setEvent(null)} aria-label="Remove event" className="p-1.5 rounded-full hover:bg-amber-100 transition">
+              <X className="w-4 h-4 text-amber-700" />
+            </button>
+          </div>
+        )}
+
         {/* Post type tabs */}
         <div className="grid grid-cols-2 gap-3 px-4 pt-4">
           <button
@@ -496,6 +522,25 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               </div>
             )}
           </div>
+
+          {/* Official notice toggle (community admins/moderators) */}
+          {audience === 'community' && sansthaId && isSansthaAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsNotice((v) => !v)}
+              className={`w-full flex items-center justify-between rounded-2xl border p-4 transition ${
+                isNotice ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
+              }`}
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <Megaphone className={`w-4 h-4 ${isNotice ? 'text-amber-600' : 'text-slate-400'}`} />
+                {t('pinNotice')}
+              </span>
+              <span className={`relative inline-block h-5 w-9 rounded-full transition ${isNotice ? 'bg-amber-500' : 'bg-slate-300'}`}>
+                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${isNotice ? 'left-[18px]' : 'left-0.5'}`} />
+              </span>
+            </button>
+          )}
 
           {error && (
             <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">

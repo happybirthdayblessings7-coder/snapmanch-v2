@@ -5,7 +5,14 @@ import ReportModal from '@/components/ReportModal';
 import { useI18n } from '@/lib/i18n';
 import { getVerifiedHelperIds } from '@/lib/notifications';
 import { useHelpRequests, createHelpRequest, closeHelpRequest, setHelpRequestUrgent, toggleIHelped, myHelpedRequestIds, hiddenHelpRequestIds } from '@/lib/help';
-import type { HelpRequest } from '@/lib/help';
+import type { HelpRequest, HelpCategory } from '@/lib/help';
+
+const CATEGORY_CHIPS: { key: HelpCategory | 'all'; label: string; emoji: string }[] = [
+  { key: 'all', label: 'All', emoji: '🤝' },
+  { key: 'blood', label: 'Blood Donor', emoji: '🩸' },
+  { key: 'lost', label: 'Lost & Found', emoji: '🔎' },
+  { key: 'urgent', label: 'Urgent Help', emoji: '⚡' },
+];
 
 interface LocalHelpProps {
   currentUserId: string;
@@ -15,8 +22,10 @@ interface LocalHelpProps {
 export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
   const { t } = useI18n();
   const [cityFilter, setCityFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<HelpCategory | 'all'>('all');
+  const [citySearch, setCitySearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'urgent' | 'open' | 'done'>('all');
-  const { requests, loading, reload } = useHelpRequests(cityFilter);
+  const { requests, loading, reload } = useHelpRequests(null, categoryFilter);
   const [showComposer, setShowComposer] = useState(false);
   const [reporting, setReporting] = useState<HelpRequest | null>(null);
   const [helpedIds, setHelpedIds] = useState<Set<string>>(new Set());
@@ -28,6 +37,9 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
   }, [currentUserId, reload]);
 
   const cities = [...new Set(requests.map((r) => r.city))].sort();
+  const matchedCities = citySearch.trim()
+    ? cities.filter((c) => c.toLowerCase().includes(citySearch.trim().toLowerCase()))
+    : cities;
   const afterStatus = requests.filter((r) => {
     if (statusFilter === 'urgent') return r.urgent && r.status === 'open';
     if (statusFilter === 'open') return r.status === 'open' && !r.urgent;
@@ -103,6 +115,22 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
         </div>
 
         <div className="flex gap-2 overflow-x-auto scrollbar-hide mt-3 pb-0.5">
+          {CATEGORY_CHIPS.map(({ key, label, emoji }) => (
+            <button
+              key={key}
+              onClick={() => setCategoryFilter(key)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                categoryFilter === key
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {emoji} {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide mt-3 pb-0.5">
           {([
             { key: 'all', label: t('allMoods') },
             { key: 'urgent', label: `⚡ ${t('filterUrgent')}` },
@@ -125,30 +153,40 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
           ))}
         </div>
 
-        {cities.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide mt-3 pb-0.5">
-            <button
-              onClick={() => setCityFilter(null)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                cityFilter === null ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {t('allCities')}
-            </button>
-            {cities.map((c) => (
+        <div className="mt-3">
+          <input
+            type="text"
+            value={citySearch}
+            onChange={(e) => setCitySearch(e.target.value)}
+            placeholder={t('allCities')}
+            maxLength={60}
+            className="w-full rounded-full bg-slate-100 px-4 py-2 text-xs outline-none focus:ring-2 focus:ring-teal-200 focus:bg-white transition placeholder:text-slate-400"
+          />
+          {matchedCities.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide mt-2 pb-0.5">
               <button
-                key={c}
-                onClick={() => setCityFilter(cityFilter === c ? null : c)}
+                onClick={() => setCityFilter(null)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                  cityFilter === c ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  cityFilter === null ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                <MapPin className="w-3 h-3 inline-block mr-1 -mt-0.5" />
-                {c}
+                {t('allCities')}
               </button>
-            ))}
-          </div>
-        )}
+              {matchedCities.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCityFilter(cityFilter === c ? null : c)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    cityFilter === c ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <MapPin className="w-3 h-3 inline-block mr-1 -mt-0.5" />
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -174,6 +212,16 @@ export default function LocalHelp({ currentUserId, onToast }: LocalHelpProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-semibold text-teal-900 truncate">{r.profile?.display_name || r.profile?.username || 'Unknown'}</p>
+                      {r.category === 'blood' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                          🩸 Blood Donor
+                        </span>
+                      )}
+                      {r.category === 'lost' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                          🔎 Lost & Found
+                        </span>
+                      )}
                       {verifiedIds.has(r.user_id) && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
                           <BadgeCheck className="w-3 h-3" />
@@ -292,6 +340,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
   const [city, setCity] = useState('');
   const [contactNote, setContactNote] = useState('');
   const [urgent, setUrgent] = useState(false);
+  const [category, setCategory] = useState<HelpCategory>('general');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -300,7 +349,7 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
     setError(null);
     setBusy(true);
     try {
-      await createHelpRequest({ title, description, city, contactNote, urgent });
+      await createHelpRequest({ title, description, city, contactNote, urgent, category });
       await onPosted();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not post the request.');
@@ -349,6 +398,30 @@ function HelpComposer({ onClose, onPosted, onToast }: { onClose: () => void; onP
             maxLength={60}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
           />
+          <div>
+            <p className="text-xs font-medium text-slate-500 mb-2">Category</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { key: 'general', label: '🤝 General Help' },
+                { key: 'blood', label: '🩸 Blood Donor' },
+                { key: 'lost', label: '🔎 Lost & Found' },
+                { key: 'urgent', label: '⚡ Urgent Help' },
+              ] as const).map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCategory(key)}
+                  className={`rounded-xl px-3 py-2.5 text-xs font-semibold border-2 transition ${
+                    category === key
+                      ? 'border-teal-600 bg-teal-50 text-teal-800'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <input
             type="text"
             placeholder={t('howReach')}

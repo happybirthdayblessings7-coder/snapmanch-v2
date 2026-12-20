@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { PostAuthor } from './types';
 
+export type HelpCategory = 'general' | 'blood' | 'lost' | 'urgent';
+
 export interface HelpRequest {
   id: string;
   user_id: string;
@@ -11,6 +13,7 @@ export interface HelpRequest {
   contact_note: string | null;
   status: string;
   urgent: boolean;
+  category: HelpCategory;
   created_at: string;
   profile: PostAuthor | null;
 }
@@ -24,6 +27,7 @@ export interface HelpRequestRow {
   contact_note: string | null;
   status: string;
   urgent: boolean;
+  category: HelpCategory;
   created_at: string;
 }
 
@@ -33,6 +37,7 @@ export async function createHelpRequest(input: {
   city: string;
   contactNote: string;
   urgent: boolean;
+  category: HelpCategory;
 }): Promise<void> {
   const { error } = await supabase.from('help_requests').insert({
     title: input.title.trim(),
@@ -40,6 +45,7 @@ export async function createHelpRequest(input: {
     city: input.city.trim(),
     contact_note: input.contactNote.trim() || null,
     urgent: input.urgent,
+    category: input.category,
   });
   if (error) throw error;
 }
@@ -103,17 +109,19 @@ export async function myHelpedRequestIds(userId: string): Promise<Set<string>> {
   return new Set((data ?? []).map((r) => r.help_request_id));
 }
 
-export function useHelpRequests(cityFilter: string | null) {
+export function useHelpRequests(cityFilter: string | null, categoryFilter: HelpCategory | 'all') {
   const [requests, setRequests] = useState<HelpRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from('help_requests')
-      .select('id, user_id, title, description, city, contact_note, status, urgent, created_at')
+      .select('id, user_id, title, description, city, contact_note, status, urgent, category, created_at')
       .order('created_at', { ascending: false })
       .limit(100);
+    if (categoryFilter !== 'all') query = query.eq('category', categoryFilter);
+    const { data, error } = await query;
     if (error) {
       console.error('Failed to load help requests:', error.message);
       setRequests([]);
@@ -133,7 +141,7 @@ export function useHelpRequests(cityFilter: string | null) {
     const withProfiles = rows.map((r) => ({ ...r, profile: profilesById.get(r.user_id) ?? null }));
     setRequests(cityFilter ? withProfiles.filter((r) => r.city.toLowerCase() === cityFilter.toLowerCase()) : withProfiles);
     setLoading(false);
-  }, [cityFilter]);
+  }, [cityFilter, categoryFilter]);
 
   useEffect(() => {
     load();

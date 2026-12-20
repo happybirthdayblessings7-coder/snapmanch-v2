@@ -37,13 +37,14 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   const [communityResults, setCommunityResults] = useState<Sanstha[]>([]);
   const [searchTab, setSearchTab] = useState<'people' | 'communities'>('people');
   const [searching, setSearching] = useState(false);
+  const [communityTab, setCommunityTab] = useState<'feed' | 'notices'>('feed');
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
     let query = supabase
       .from('posts')
       .select(
-        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id,
+        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code,
          post_likes(user_id),
          comments(count)`
       )
@@ -238,6 +239,8 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   const userId = session?.user.id ?? '';
   const showSearch = query.trim().length > 0;
   const visiblePosts = moodFilter ? posts.filter((p) => p.mood === moodFilter) : posts;
+  const noticePosts = visiblePosts.filter((p) => p.is_notice);
+  const feedPosts = communityTab === 'notices' && filterId ? noticePosts : visiblePosts;
 
   const openCommentsList = openComments ? comments[openComments.id] ?? [] : [];
 
@@ -355,12 +358,31 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
           <SansthaBar
             sansthas={sansthas}
             activeId={filterId}
-            onSelect={setFilterId}
+            onSelect={(id) => {
+              setFilterId(id);
+              setCommunityTab('feed');
+            }}
             onCreate={createSanstha}
             currentUserId={userId}
             onToast={onToast}
             onSansthaCreated={onSansthaCreated}
           />
+
+          {filterId && (
+            <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2">
+              {(['feed', 'notices'] as const).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => setCommunityTab(key)}
+                  className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition ${
+                    communityTab === key ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {key === 'feed' ? t('communityOrg') : `📢 ${t('notices')}`}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Mood filter */}
           <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
@@ -389,14 +411,14 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
             <div className="flex justify-center py-16">
               <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
             </div>
-          ) : visiblePosts.length === 0 ? (
+          ) : feedPosts.length === 0 ? (
             <div className="text-center py-20 px-6">
-              <p className="text-4xl mb-3">{filterId ? '🪹' : '📷'}</p>
+              <p className="text-4xl mb-3">{communityTab === 'notices' ? '📢' : filterId ? '🪹' : '📷'}</p>
               <p className="text-base font-semibold text-teal-900">
-                {filterId ? t('noSnapsInCommunity') : t('feedEmpty')}
+                {communityTab === 'notices' ? t('noNotices') : filterId ? t('noSnapsInCommunity') : t('feedEmpty')}
               </p>
               <p className="text-sm text-slate-500 mt-1">
-                {filterId ? t('beFirst') : t('feedEmptyHint')}
+                {communityTab === 'notices' ? t('noNoticesHint') : filterId ? t('beFirst') : t('feedEmptyHint')}
               </p>
               {!filterId && onCreateClick && (
                 <button
@@ -410,7 +432,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
             </div>
           ) : (
             <div>
-              {visiblePosts.map((post) => (
+              {feedPosts.map((post) => (
                 <PostCard
                   key={post.id}
                   post={post}

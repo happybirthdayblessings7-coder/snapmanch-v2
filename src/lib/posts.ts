@@ -12,6 +12,8 @@ export interface PostRow {
   unlock_at: string | null;
   scheduled_at: string | null;
   family_id: string | null;
+  is_notice: boolean;
+  event_code: string | null;
   created_at: string;
   post_likes: { user_id: string }[];
   comments: { count: number }[];
@@ -36,7 +38,7 @@ export async function attachPostRelations(rows: PostRow[]): Promise<Post[]> {
     .in('id', userIds);
   const sansthasPromise = sansthaIds.length
     ? supabase.from('sansthas').select('id, name, description, category, city, emoji, color, created_by, created_at, is_private, invite_code').in('id', sansthaIds)
-    : Promise.resolve({ data: [] as Sanstha[], error: null });
+    : Promise.resolve({ data: [] as unknown as Sanstha[], error: null });
 
   const [profilesRes, sansthasRes] = await Promise.all([profilesPromise, sansthasPromise]);
 
