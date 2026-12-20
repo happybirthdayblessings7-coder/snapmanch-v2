@@ -24,7 +24,14 @@ interface HomeFeedProps {
   onCreateClick: () => void;
 }
 
-export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpenProfile, onToast, onCreateClick }: HomeFeedProps) {
+export default function HomeFeed({
+  sansthas,
+  reloadKey,
+  onSansthaCreated,
+  onOpenProfile,
+  onToast,
+  onCreateClick,
+}: HomeFeedProps) {
   const { session, profile } = useAuth();
   const { t, lang } = useI18n();
   const [filterId, setFilterId] = useState<string | null>(null);
@@ -70,7 +77,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
-    let query = supabase
+    let q = supabase
       .from('posts')
       .select(
         `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code,
@@ -79,8 +86,8 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
       )
       .order('created_at', { ascending: false })
       .limit(50);
-    if (filterId) query = query.eq('sanstha_id', filterId);
-    const { data, error } = await query;
+    if (filterId) q = q.eq('sanstha_id', filterId);
+    const { data, error } = await q;
     if (!error && data) {
       let rows = data as unknown as PostRow[];
       const hidden = await hiddenPostIds();
@@ -101,11 +108,12 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     const q = query.trim().replace(/[%_,()]/g, '');
     if (!q) {
       setResults([]);
+      setCommunityResults([]);
       setSearching(false);
       return;
     }
     setSearching(true);
-    const t = window.setTimeout(async () => {
+    const timer = window.setTimeout(async () => {
       if (searchTab === 'communities') {
         const found = await searchPublicSansthas(query);
         setCommunityResults(found);
@@ -126,7 +134,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
       }
       setSearching(false);
     }, 250);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [query, searchTab]);
 
   const fetchComments = useCallback(async (postId: string) => {
@@ -136,7 +144,9 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
       .eq('post_id', postId)
       .order('created_at', { ascending: true });
     if (data) {
-      const withProfiles = (await attachCommentProfiles(data as unknown as CommentRow[])) as unknown as PostComment[];
+      const withProfiles = (await attachCommentProfiles(
+        data as unknown as CommentRow[]
+      )) as unknown as PostComment[];
       setComments((prev) => ({ ...prev, [postId]: withProfiles }));
     }
   }, []);
@@ -180,7 +190,9 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
         .select('id, post_id, user_id, body, created_at')
         .single();
       if (!error && data) {
-        const [withProfile] = (await attachCommentProfiles([data as unknown as CommentRow])) as unknown as PostComment[];
+        const [withProfile] = (await attachCommentProfiles([
+          data as unknown as CommentRow,
+        ])) as unknown as PostComment[];
         setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] ?? []), withProfile] }));
         setPosts((prev) =>
           prev.map((p) =>
@@ -197,7 +209,10 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
       if (!openComments) return;
       const { error } = await supabase.from('comments').delete().eq('id', commentId);
       if (!error) {
-        setComments((prev) => ({ ...prev, [openComments.id]: prev[openComments.id].filter((c) => c.id !== commentId) }));
+        setComments((prev) => ({
+          ...prev,
+          [openComments.id]: prev[openComments.id].filter((c) => c.id !== commentId),
+        }));
         setPosts((prev) =>
           prev.map((p) =>
             p.id === openComments.id
@@ -215,7 +230,11 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
       const url = `${window.location.origin}/?post=${post.id}`;
       try {
         if (navigator.share) {
-          await navigator.share({ title: 'SnapManch', text: post.caption ?? 'Check out this snap', url });
+          await navigator.share({
+            title: 'SnapManch',
+            text: post.caption ?? 'Check out this snap',
+            url,
+          });
           return;
         }
         throw new Error('no native share');
@@ -243,9 +262,24 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   );
 
   const createSanstha = useCallback(
-    async (name: string, emoji: string, color: string, description: string, city: string, isPrivate: boolean): Promise<boolean> => {
+    async (
+      name: string,
+      emoji: string,
+      color: string,
+      description: string,
+      city: string,
+      isPrivate: boolean
+    ): Promise<boolean> => {
       if (!session?.user.id) return false;
-      const created = await createSansthaWithPrivacy(session.user.id, name, emoji, color, description, city, isPrivate);
+      const created = await createSansthaWithPrivacy(
+        session.user.id,
+        name,
+        emoji,
+        color,
+        description,
+        city,
+        isPrivate
+      );
       if (!created) return false;
       onSansthaCreated();
       return true;
@@ -305,7 +339,9 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                 key={key}
                 onClick={() => setSearchTab(key)}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                  searchTab === key ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  searchTab === key
+                    ? 'bg-teal-700 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {key === 'people' ? t('searchPeople') : t('searchCommunities')}
@@ -336,7 +372,9 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                     >
                       <Avatar name={r.username} color={r.avatar_color} size="md" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-teal-900 truncate">{r.display_name || r.username}</p>
+                        <p className="text-sm font-semibold text-teal-900 truncate">
+                          {r.display_name || r.username}
+                        </p>
                         <p className="text-xs text-slate-400 truncate">@{r.username}</p>
                       </div>
                     </button>
@@ -360,3 +398,171 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                       setFilterId(s.id);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                  >
+                    <Avatar name={s.name} color={s.color} size="md" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-teal-900 truncate">
+                        {s.emoji} {s.name}
+                      </p>
+                      <p className="text-xs text-slate-400 truncate">
+                        {[s.category, s.city].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <>
+          <StoriesBar
+            currentUserId={userId}
+            currentUser={
+              profile
+                ? {
+                    username: profile.username,
+                    displayName: profile.display_name ?? profile.username,
+                    avatarColor: profile.avatar_color,
+                  }
+                : null
+            }
+            onOpenProfile={onOpenProfile}
+            onToast={onToast}
+          />
+          <SansthaBar
+            sansthas={sansthas}
+            activeId={filterId}
+            onSelect={(id) => {
+              setFilterId(id);
+              setCommunityTab('feed');
+            }}
+            onCreate={createSanstha}
+            currentUserId={userId}
+            onToast={onToast}
+            onSansthaCreated={onSansthaCreated}
+          />
+
+          {filterId && activeSanstha && (
+            <div className="bg-slate-50 border-b border-slate-100 px-4 pt-3 pb-1">
+              <ul className="list-none p-0 m-0">
+                <SansthaMembersPanel sanstha={activeSanstha} onToast={onToast} />
+              </ul>
+            </div>
+          )}
+
+          {filterId && (
+            <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2">
+              {(['feed', 'notices'] as const).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => setCommunityTab(key)}
+                  className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition ${
+                    communityTab === key
+                      ? 'bg-teal-700 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {key === 'feed' ? t('communityOrg') : `📢 ${t('notices')}`}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setMoodFilter(null)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                moodFilter === null
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {t('allMoods')}
+            </button>
+            {MOODS.map((m) => (
+              <button
+                key={m}
+                onClick={() => setMoodFilter(moodFilter === m ? null : m)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  moodFilter === m
+                    ? 'bg-teal-700 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {MOOD_EMOJI[m]} {moodLabel(lang, m)}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
+            </div>
+          ) : feedPosts.length === 0 ? (
+            <div className="text-center py-20 px-6">
+              <p className="text-4xl mb-3">
+                {communityTab === 'notices' ? '📢' : filterId ? '🪹' : '📷'}
+              </p>
+              <p className="text-base font-semibold text-teal-900">
+                {communityTab === 'notices'
+                  ? t('noNotices')
+                  : filterId
+                    ? t('noSnapsInCommunity')
+                    : t('feedEmpty')}
+              </p>
+              <p className="text-sm text-slate-500 mt-1">
+                {communityTab === 'notices'
+                  ? t('noNoticesHint')
+                  : filterId
+                    ? t('beFirst')
+                    : t('feedEmptyHint')}
+              </p>
+              {!filterId && onCreateClick && (
+                <button
+                  onClick={onCreateClick}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800"
+                >
+                  <Camera className="w-4 h-4" />
+                  {t('createFirstSnap')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div>
+              {feedPosts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  comments={comments[post.id] ?? []}
+                  likedByMe={post.post_likes.some((l) => l.user_id === userId)}
+                  currentUserId={userId}
+                  onToggleLike={toggleLike}
+                  onAddComment={addComment}
+                  onOpenComments={setOpenComments}
+                  onShare={sharePost}
+                  onDelete={deletePost}
+                  onOpenProfile={onOpenProfile}
+                  formatTime={formatTime}
+                />
+              ))}
+            </div>
+          )}
+
+          {openComments && (
+            <CommentsModal
+              post={openComments}
+              comments={openCommentsList}
+              currentUserId={userId}
+              onClose={() => setOpenComments(null)}
+              onAdd={addComment}
+              onDelete={deleteComment}
+              onOpenProfile={onOpenProfile}
+              formatTime={formatTime}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
