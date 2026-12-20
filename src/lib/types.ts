@@ -18,6 +18,8 @@ export interface Sanstha {
   color: string;
   created_by: string | null;
   created_at: string;
+  is_private: boolean;
+  invite_code: string | null;
 }
 
 export interface SansthaWithStats extends Sanstha {
@@ -42,6 +44,8 @@ export interface Post {
   visibility: 'public' | 'family';
   mood: string | null;
   unlock_at: string | null;
+  scheduled_at: string | null;
+  family_id: string | null;
   created_at: string;
   profile: PostAuthor | null;
   sanstha: Sanstha | null;

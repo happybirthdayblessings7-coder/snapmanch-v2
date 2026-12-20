@@ -1,0 +1,17 @@
+{
+  "name": "SnapManch",
+  "short_name": "SnapManch",
+  "description": "Your moments. Your manch. Your communities.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

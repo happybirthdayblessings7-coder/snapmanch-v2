@@ -10,6 +10,8 @@ export interface PostRow {
   visibility: 'public' | 'family';
   mood: string | null;
   unlock_at: string | null;
+  scheduled_at: string | null;
+  family_id: string | null;
   created_at: string;
   post_likes: { user_id: string }[];
   comments: { count: number }[];

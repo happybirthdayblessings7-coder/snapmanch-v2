@@ -9,6 +9,7 @@ import CreatePostScreen from '@/screens/CreatePostScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import LocalHelpScreen from '@/screens/LocalHelpScreen';
 import NotificationsPanel from '@/components/NotificationsPanel';
+import Logo from '@/components/Logo';
 import type { Sanstha } from '@/lib/types';
 
 type Tab = 'home' | 'help' | 'profile';
@@ -52,9 +53,7 @@ function Shell() {
     <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="flex items-center justify-between px-4 py-3">
-          <h1 className="text-xl font-bold bg-gradient-to-r from-teal-700 to-amber-600 bg-clip-text text-transparent tracking-tight">
-            {t('appName')}
-          </h1>
+          <Logo size={28} withWordmark />
           <div className="flex items-center gap-3">
             <button
               onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}

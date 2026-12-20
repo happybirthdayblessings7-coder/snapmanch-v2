@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Loader2, AlertCircle, Camera, Eye, EyeOff } from 'lucide-react';
+import Logo from '@/components/Logo';
 import { supabase } from '@/lib/supabase';
 
 export default function AuthScreen() {
@@ -94,8 +95,8 @@ export default function AuthScreen() {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center px-6 py-12">
       <div className="w-full max-w-sm mx-auto">
         <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-700 to-amber-600 flex items-center justify-center shadow-lg shadow-teal-800/25 mb-4">
-            <Camera className="w-8 h-8 text-white" strokeWidth={1.8} />
+          <div className="w-16 h-16 rounded-2xl bg-white shadow-lg shadow-teal-800/15 flex items-center justify-center mb-4">
+            <Logo size={44} />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-teal-900">SnapManch</h1>
           <p className="text-sm text-slate-500 mt-1.5">Your moments. Your manch. Your communities.</p>
