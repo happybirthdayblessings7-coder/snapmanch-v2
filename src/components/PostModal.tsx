@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X, Heart, Loader2, Trash2, Bookmark, Link2, Send, MessageCircle, Check, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { attachCommentProfiles, updateComment, type CommentRow } from '@/lib/posts';
+import { attachCommentProfiles, updateComment, updatePostCaption, type CommentRow } from '@/lib/posts';
 import { useI18n } from '@/lib/i18n';
 import Avatar from '@/components/Avatar';
 import type { Post, PostComment } from '@/lib/types';
@@ -13,6 +13,7 @@ interface PostModalProps {
   onToggleSave: (postId: string, saved: boolean) => void;
   onClose: () => void;
   onDeleted: (postId: string) => void;
+  onUpdated?: (postId: string, caption: string) => void;
 }
 
 export default function PostModal({
@@ -22,6 +23,7 @@ export default function PostModal({
   onToggleSave,
   onClose,
   onDeleted,
+  onUpdated,
 }: PostModalProps) {
   const { t } = useI18n();
   const [comments, setComments] = useState<PostComment[]>([]);
@@ -31,9 +33,19 @@ export default function PostModal({
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [postCaption, setPostCaption] = useState(post.caption ?? '');
+  const [editingPost, setEditingPost] = useState(false);
+  const [draftCaption, setDraftCaption] = useState(post.caption ?? '');
+  const [savingCaption, setSavingCaption] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setPostCaption(post.caption ?? '');
+    setDraftCaption(post.caption ?? '');
+    setEditingPost(false);
+  }, [post.id, post.caption]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +122,32 @@ export default function PostModal({
     }
   }
 
+  function startEditPost() {
+    setDraftCaption(postCaption);
+    setEditingPost(true);
+    setConfirming(false);
+  }
+
+  function cancelEditPost() {
+    setEditingPost(false);
+    setDraftCaption(postCaption);
+  }
+
+  async function handleSavePostCaption() {
+    const trimmed = draftCaption.trim();
+    if (!trimmed || savingCaption) return;
+    setSavingCaption(true);
+    try {
+      const updated = await updatePostCaption(post.id, trimmed);
+      const nextCaption = updated.caption ?? trimmed;
+      setPostCaption(nextCaption);
+      setEditingPost(false);
+      onUpdated?.(post.id, nextCaption);
+    } finally {
+      setSavingCaption(false);
+    }
+  }
+
   async function handleDelete() {
     setDeleting(true);
     const { error } = await supabase.from('posts').delete().eq('id', post.id);
@@ -134,7 +172,7 @@ export default function PostModal({
 
   function sharePost() {
     const url = `${window.location.origin}/?post=${post.id}`;
-    const message = post.caption ? `${post.caption.slice(0, 120)} — ${url}` : url;
+    const message = postCaption ? `${postCaption.slice(0, 120)} — ${url}` : url;
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
   }
 
@@ -187,7 +225,7 @@ export default function PostModal({
             <div className="bg-slate-50 flex items-center justify-center p-2">
               <img
                 src={post.image_url}
-                alt={post.caption ?? 'Post'}
+                alt={postCaption || 'Post'}
                 className="w-full max-h-[45vh] object-contain rounded-xl"
               />
             </div>
@@ -195,7 +233,7 @@ export default function PostModal({
             <div className="relative px-5 py-8 bg-gradient-to-br from-white via-teal-50/40 to-amber-50/40">
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500" />
               <p className="text-lg font-bold text-teal-900 leading-relaxed whitespace-pre-wrap break-words">
-                {post.caption}
+                {postCaption}
               </p>
             </div>
           )}
@@ -241,10 +279,44 @@ export default function PostModal({
                 <Send className="w-5 h-5" />
               </button>
             </div>
-            {post.caption && post.image_url && (
-              <p className="text-sm text-slate-700 mt-1.5 leading-relaxed whitespace-pre-wrap break-words">
-                {post.caption}
-              </p>
+
+            {editingPost ? (
+              <div className="mt-2.5 space-y-2">
+                <textarea
+                  value={draftCaption}
+                  onChange={(e) => setDraftCaption(e.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  autoFocus
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition resize-none"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSavePostCaption}
+                    disabled={!draftCaption.trim() || savingCaption}
+                    className="flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 transition disabled:opacity-50"
+                  >
+                    {savingCaption && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEditPost}
+                    disabled={savingCaption}
+                    className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-300 transition disabled:opacity-50"
+                  >
+                    {t('cancel')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              postCaption &&
+              post.image_url && (
+                <p className="text-sm text-slate-700 mt-1.5 leading-relaxed whitespace-pre-wrap break-words">
+                  {postCaption}
+                </p>
+              )
             )}
           </div>
 
@@ -366,18 +438,28 @@ export default function PostModal({
           </button>
         </form>
 
-        {/* Owner Delete Bar */}
+        {/* Owner Actions Bar */}
         {isOwner && (
           <div className="border-t border-slate-100 px-4 py-2 bg-slate-50/60">
             {!confirming ? (
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Post
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={startEditPost}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50 transition"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit Post
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Post
+                </button>
+              </div>
             ) : (
               <div className="flex gap-2 items-center">
                 <span className="text-xs text-slate-500 flex-1">Delete this post?</span>
