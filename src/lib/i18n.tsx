@@ -1,6 +1,37 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type Lang = 'en' | 'hi';
+export type Lang =
+  | 'en' | 'hi' | 'pa' | 'bgc' | 'mr' | 'gu' | 'bn' | 'ta' | 'te' | 'kn' | 'ml' | 'ur'
+  | 'es' | 'fr' | 'ar' | 'zh';
+
+export const LANGUAGES: { code: Lang; label: string; english: string }[] = [
+  { code: 'en', label: 'English', english: 'English' },
+  { code: 'hi', label: 'हिन्दी', english: 'Hindi' },
+  { code: 'pa', label: 'ਪੰਜਾਬੀ', english: 'Punjabi' },
+  { code: 'bgc', label: 'हरयाणवी', english: 'Haryanvi' },
+  { code: 'mr', label: 'मराठी', english: 'Marathi' },
+  { code: 'gu', label: 'ગુજરાતી', english: 'Gujarati' },
+  { code: 'bn', label: 'বাংলা', english: 'Bengali' },
+  { code: 'ta', label: 'தமிழ்', english: 'Tamil' },
+  { code: 'te', label: 'తెలుగు', english: 'Telugu' },
+  { code: 'kn', label: 'ಕನ್ನಡ', english: 'Kannada' },
+  { code: 'ml', label: 'മലയാളം', english: 'Malayalam' },
+  { code: 'ur', label: 'اردو', english: 'Urdu' },
+  { code: 'es', label: 'Español', english: 'Spanish' },
+  { code: 'fr', label: 'Français', english: 'French' },
+  { code: 'ar', label: 'العربية', english: 'Arabic' },
+  { code: 'zh', label: '中文', english: 'Chinese' },
+];
+
+const SPEECH_LANG: Record<Lang, string> = {
+  en: 'en-IN', hi: 'hi-IN', pa: 'pa-IN', bgc: 'hi-IN', mr: 'mr-IN', gu: 'gu-IN',
+  bn: 'bn-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', ur: 'ur-PK',
+  es: 'es-ES', fr: 'fr-FR', ar: 'ar-SA', zh: 'zh-CN',
+};
+
+export function speechLocale(lang: Lang): string {
+  return SPEECH_LANG[lang] ?? 'en-IN';
+}
 
 const STRINGS = {
   en: {
@@ -13,8 +44,12 @@ const STRINGS = {
     notifications: 'Notifications',
     // Feed
     searchPlaceholder: 'Search people by name or @username',
+    searchPlaceholderUnified: 'Search people and communities…',
+    searchPeople: 'People',
+    searchCommunities: 'Communities',
     noPeopleFound: 'No people found',
     tryAnotherName: 'Try another name or @username.',
+    noCommunitiesFound: 'No communities found',
     feedEmpty: 'Your feed is empty',
     feedEmptyHint: 'Tap the + button to share your first snap.',
     createFirstSnap: 'Create First Snap',
@@ -46,7 +81,33 @@ const STRINGS = {
     noCommunity: 'No Community — post to all',
     communityOrg: 'Community & Organisation',
     selectCommunity: 'Select Community',
+    selectFamily: 'Select Family Group',
+    noFamilyGroups: 'No family groups yet — create one from your Profile Family tab.',
     myCommunities: 'My Communities',
+    publicCommunity: 'Public',
+    privateCommunity: 'Private',
+    privateHint: 'Only people with the invite code can join and see posts',
+    inviteCode: 'Invite code',
+    shareCode: 'Share Invite Code',
+    joinByCode: 'Join with invite code',
+    joinBtn: 'Join',
+    joinRequested: 'Request sent — waiting for approval',
+    joinFailed: 'Could not join — check the code and try again.',
+    requests: 'Requests',
+    members: 'Members',
+    approve: 'Approve',
+    decline: 'Decline',
+    roleAdmin: 'Admin',
+    roleModerator: 'Moderator',
+    roleEditor: 'Editor',
+    roleMember: 'Member',
+    removeMember: 'Remove',
+    // Family groups
+    familyGroups: 'Family Groups',
+    createFamilyGroup: 'Create Family Group',
+    familyGroupName: 'Family group name (e.g. Sharma Family)',
+    groupCreated: 'Family group created — share the invite code with loved ones',
+    codeCopied: 'Invite code copied',
     // Composer
     newPost: 'New Post',
     photoPost: 'Photo Post',
@@ -62,14 +123,28 @@ const STRINGS = {
     audienceCommunity: 'Community',
     audienceCommunityDesc: 'Members of the selected community',
     audienceFamily: 'Family only',
-    audienceFamilyDesc: 'Only you and your family circle',
+    audienceFamilyDesc: 'Only you and your selected family group',
     unlockDate: 'Time Capsule (optional)',
-    unlockHint: 'Locked until this date',
+    unlockHint: 'Locked until this date and time',
     unlocksOn: 'Unlocks on',
     lockedPost: 'Time Capsule',
     speak: 'Speak',
     listening: 'Listening…',
     micUnsupported: 'Voice input is not supported in this browser',
+    micDenied: 'Microphone permission denied — allow mic access in your browser settings',
+    micNoMic: 'No microphone found on this device',
+    tplBirthday: '18th Birthday',
+    tplAnniversary: 'Anniversary',
+    tplFuture: 'Future Message',
+    schedulePost: 'Schedule Post',
+    scheduleHint: 'Hidden from everyone until this time, then posts automatically',
+    scheduled: 'Scheduled',
+    scheduledEmpty: 'No scheduled posts yet',
+    scheduledEmptyHint: 'Use the Schedule Post toggle in the composer to queue one.',
+    // Translate
+    translate: 'Translate',
+    translated: 'Show original',
+    translateFailed: 'Could not translate this post',
     // Family
     family: 'Family',
     familyCircle: 'Family Circle',
@@ -164,8 +239,12 @@ const STRINGS = {
     profile: 'प्रोफ़ाइल',
     notifications: 'सूचनाएँ',
     searchPlaceholder: 'नाम या @यूज़रनेम से खोजें',
+    searchPlaceholderUnified: 'लोग और समुदाय खोजें…',
+    searchPeople: 'लोग',
+    searchCommunities: 'समुदाय',
     noPeopleFound: 'कोई व्यक्ति नहीं मिला',
     tryAnotherName: 'दूसरा नाम या @यूज़रनेम आज़माएँ।',
+    noCommunitiesFound: 'कोई समुदाय नहीं मिला',
     feedEmpty: 'आपकी फ़ीड खाली है',
     feedEmptyHint: 'अपना पहला स्नैप साझा करने के लिए + बटन दबाएँ।',
     createFirstSnap: 'पहला स्नैप बनाएँ',
@@ -194,7 +273,32 @@ const STRINGS = {
     noCommunity: 'कोई समुदाय नहीं — सबके लिए पोस्ट करें',
     communityOrg: 'समुदाय एवं संस्था',
     selectCommunity: 'समुदाय चुनें',
+    selectFamily: 'पारिवारिक समूह चुनें',
+    noFamilyGroups: 'अभी कोई पारिवारिक समूह नहीं — प्रोफ़ाइल के परिवार टैब से बनाएँ।',
     myCommunities: 'मेरे समुदाय',
+    publicCommunity: 'सार्वजनिक',
+    privateCommunity: 'निजी',
+    privateHint: 'केवल इनवाइट कोड वाले लोग जुड़ सकते हैं और पोस्ट देख सकते हैं',
+    inviteCode: 'इनवाइट कोड',
+    shareCode: 'इनवाइट कोड साझा करें',
+    joinByCode: 'इनवाइट कोड से जुड़ें',
+    joinBtn: 'जुड़ें',
+    joinRequested: 'अनुरोध भेजा गया — मंज़ूरी की प्रतीक्षा',
+    joinFailed: 'जुड़ नहीं सके — कोड जाँचें और फिर कोशिश करें।',
+    requests: 'अनुरोध',
+    members: 'सदस्य',
+    approve: 'मंज़ूर करें',
+    decline: 'अस्वीकार करें',
+    roleAdmin: 'एडमिन',
+    roleModerator: 'मॉडरेटर',
+    roleEditor: 'एडिटर',
+    roleMember: 'सदस्य',
+    removeMember: 'हटाएँ',
+    familyGroups: 'पारिवारिक समूह',
+    createFamilyGroup: 'पारिवारिक समूह बनाएँ',
+    familyGroupName: 'पारिवारिक समूह का नाम (जैसे शर्मा परिवार)',
+    groupCreated: 'समूह बन गया — इनवाइट कोड अपनों के साथ साझा करें',
+    codeCopied: 'इनवाइट कोड कॉपी हुआ',
     newPost: 'नई पोस्ट',
     photoPost: 'फोटो पोस्ट',
     textPost: 'लेख / विचार',
@@ -209,14 +313,27 @@ const STRINGS = {
     audienceCommunity: 'समुदाय',
     audienceCommunityDesc: 'चुने हुए समुदाय के सदस्य',
     audienceFamily: 'केवल परिवार',
-    audienceFamilyDesc: 'केवल आप और आपका परिवार',
+    audienceFamilyDesc: 'केवल आप और आपका चुना पारिवारिक समूह',
     unlockDate: 'टाइम कैप्सूल (वैकल्पिक)',
-    unlockHint: 'इस तारीख तक बंद रहेगा',
+    unlockHint: 'इस तारीख और समय तक बंद रहेगा',
     unlocksOn: 'खुलेगा',
     lockedPost: 'टाइम कैप्सूल',
     speak: 'बोलें',
     listening: 'सुन रहा है…',
     micUnsupported: 'इस ब्राउज़र में आवाज़ से लिखना उपलब्ध नहीं है',
+    micDenied: 'माइक की अनुमति नहीं मिली — ब्राउज़र सेटिंग में माइक चालू करें',
+    micNoMic: 'इस डिवाइस पर कोई माइक्रोफ़ोन नहीं मिला',
+    tplBirthday: '18वाँ जन्मदिन',
+    tplAnniversary: 'सालगिरह',
+    tplFuture: 'भविष्य का संदेश',
+    schedulePost: 'पोस्ट शेड्यूल करें',
+    scheduleHint: 'इस समय तक सबसे छिपा रहेगा, फिर अपने आप पोस्ट होगा',
+    scheduled: 'शेड्यूल',
+    scheduledEmpty: 'अभी कोई शेड्यूल पोस्ट नहीं',
+    scheduledEmptyHint: 'कंपोज़र में पोस्ट शेड्यूल टॉगल से एक कतार में लगाएँ।',
+    translate: 'अनुवाद करें',
+    translated: 'मूल दिखाएँ',
+    translateFailed: 'यह पोस्ट अनुवाद नहीं हो सकी',
     family: 'परिवार',
     familyCircle: 'परिवार मंडल',
     familyEmpty: 'आपका परिवार मंडल खाली है',
@@ -306,7 +423,7 @@ const CONTEXT_KEY = 'snapmanch-lang';
 function getInitialLang(): Lang {
   try {
     const saved = localStorage.getItem(CONTEXT_KEY);
-    if (saved === 'hi' || saved === 'en') return saved;
+    if (saved && LANGUAGES.some((l) => l.code === saved)) return saved as Lang;
   } catch {
     // storage unavailable
   }
@@ -317,12 +434,14 @@ interface I18nContextValue {
   lang: Lang;
   setLang: (l: Lang) => void;
   t: (key: TranslationKey) => string;
+  speechLang: string;
 }
 
 const I18nContext = createContext<I18nContextValue>({
   lang: 'en',
   setLang: () => {},
   t: (k) => STRINGS.en[k],
+  speechLang: 'en-IN',
 });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -337,9 +456,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const t = (key: TranslationKey) => STRINGS[lang][key] ?? STRINGS.en[key];
+  const t = (key: TranslationKey) => {
+    const dict = STRINGS[lang as keyof typeof STRINGS] ?? STRINGS.en;
+    return (dict as Record<TranslationKey, string>)[key] ?? STRINGS.en[key];
+  };
 
-  return <I18nContext.Provider value={{ lang, setLang, t }}>{children}</I18nContext.Provider>;
+  return (
+    <I18nContext.Provider value={{ lang, setLang, t, speechLang: speechLocale(lang) }}>
+      {children}
+    </I18nContext.Provider>
+  );
 }
 
 export function useI18n() {
@@ -349,7 +475,7 @@ export function useI18n() {
 export const MOODS = ['celebration', 'daily', 'inspiration', 'local', 'travel'] as const;
 export type Mood = (typeof MOODS)[number];
 
-export const MOOD_LABELS: Record<Lang, Record<Mood, string>> = {
+const MOOD_LABELS: Record<'en' | 'hi', Record<Mood, string>> = {
   en: {
     celebration: STRINGS.en.moodCelebration,
     daily: STRINGS.en.moodDaily,
@@ -365,6 +491,11 @@ export const MOOD_LABELS: Record<Lang, Record<Mood, string>> = {
     travel: STRINGS.hi.moodTravel,
   },
 };
+
+export function moodLabel(lang: Lang, mood: Mood): string {
+  const dict = MOOD_LABELS[lang === 'hi' ? 'hi' : 'en'];
+  return dict[mood] ?? MOOD_LABELS.en[mood];
+}
 
 export const MOOD_EMOJI: Record<Mood, string> = {
   celebration: '🎉',

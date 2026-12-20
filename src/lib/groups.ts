@@ -209,10 +209,13 @@ export function useSansthaMembers(sansthaId: string | null) {
     setLoading(true);
     const { data } = await supabase
       .from('sanstha_members')
-      .select('sanstha_id as group_id, user_id, role, status')
+      .select('sanstha_id, user_id, role, status')
       .eq('sanstha_id', sansthaId)
       .order('created_at', { ascending: true });
-    setMembers(await attachProfiles((data ?? []) as Omit<GroupMemberRow, 'profile'>[]));
+    const rows = ((data ?? []) as { sanstha_id: string; user_id: string; role: MemberRole; status: MemberStatus }[]).map(
+      (r) => ({ group_id: r.sanstha_id, user_id: r.user_id, role: r.role, status: r.status }),
+    );
+    setMembers(await attachProfiles(rows));
     setLoading(false);
   }, [sansthaId]);
 
@@ -221,6 +224,36 @@ export function useSansthaMembers(sansthaId: string | null) {
   }, [load]);
 
   return { members, loading, reload: load };
+}
+
+export async function createSansthaWithPrivacy(
+  userId: string,
+  name: string,
+  emoji: string,
+  color: string,
+  description: string,
+  city: string,
+  isPrivate: boolean,
+): Promise<Sanstha | null> {
+  const { data, error } = await supabase
+    .from('sansthas')
+    .insert({
+      name,
+      emoji,
+      color,
+      description: description || null,
+      city: city || null,
+      created_by: userId,
+      is_private: isPrivate,
+      invite_code: generateInviteCode(),
+    })
+    .select()
+    .maybeSingle();
+  if (error || !data) {
+    console.error('Failed to create community:', error?.message);
+    return null;
+  }
+  return data as Sanstha;
 }
 
 export async function searchPublicSansthas(q: string): Promise<Sanstha[]> {

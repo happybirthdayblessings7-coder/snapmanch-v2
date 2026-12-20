@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Home, Plus, User, Camera, Heart, LifeBuoy } from 'lucide-react';
+import { Home, Plus, User, Camera, Heart, LifeBuoy, ChevronDown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { I18nProvider, useI18n } from '@/lib/i18n';
+import { I18nProvider, useI18n, LANGUAGES } from '@/lib/i18n';
 import AuthScreen from '@/screens/AuthScreen';
 import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
@@ -16,8 +16,7 @@ type Tab = 'home' | 'help' | 'profile';
 
 function Shell() {
   const { session, profile: myProfile, loading } = useAuth();
-  const { t, lang, setLang } = useI18n();
-  const [tab, setTab] = useState<Tab>('home');
+  const { t, lang, setLang } = useI18n();  const [tab, setTab] = useState<Tab>('home');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [sansthas, setSansthas] = useState<Sanstha[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -55,14 +54,21 @@ function Shell() {
         <div className="flex items-center justify-between px-4 py-3">
           <Logo size={28} withWordmark />
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-              aria-label="Switch language"
-              title={lang === 'en' ? 'अनुवाद: हिंदी' : 'Translate: English'}
-              className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 active:scale-95"
-            >
-              {lang === 'en' ? 'EN' : 'हि'}
-            </button>
+            <div className="relative">
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as typeof lang)}
+                aria-label="Language"
+                className="appearance-none rounded-full border border-teal-200 bg-teal-50 pl-3 pr-7 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 active:scale-95 outline-none focus:ring-2 focus:ring-teal-200 cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-teal-700 pointer-events-none" />
+            </div>
             <button onClick={() => setShowNotifications(true)} aria-label={t('notifications')} className="relative">
               <Heart className="w-6 h-6 text-teal-900" />
             </button>

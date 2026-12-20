@@ -3,7 +3,8 @@ import { Loader2, Search, X, UserX, Camera } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { attachPostRelations, attachCommentProfiles } from '@/lib/posts';
 import { useAuth } from '@/context/AuthContext';
-import { useI18n, MOODS, MOOD_LABELS, MOOD_EMOJI } from '@/lib/i18n';
+import { useI18n, MOODS, moodLabel, MOOD_EMOJI } from '@/lib/i18n';
+import { searchPublicSansthas, createSansthaWithPrivacy } from '@/lib/groups';
 import { hiddenPostIds } from '@/lib/reports';
 import SansthaBar from '@/components/SansthaBar';
 import StoriesBar from '@/components/StoriesBar';
@@ -33,6 +34,8 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   const [openComments, setOpenComments] = useState<Post | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PostAuthor[]>([]);
+  const [communityResults, setCommunityResults] = useState<Sanstha[]>([]);
+  const [searchTab, setSearchTab] = useState<'people' | 'communities'>('people');
   const [searching, setSearching] = useState(false);
 
   const fetchPosts = useCallback(async () => {
@@ -40,7 +43,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     let query = supabase
       .from('posts')
       .select(
-        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at,
+        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id,
          post_likes(user_id),
          comments(count)`
       )
@@ -73,21 +76,28 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
     }
     setSearching(true);
     const t = window.setTimeout(async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, display_name, avatar_color')
-        .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
-        .limit(12);
-      if (error) {
-        console.error('Search failed:', error.message);
+      if (searchTab === 'communities') {
+        const found = await searchPublicSansthas(query);
+        setCommunityResults(found);
         setResults([]);
       } else {
-        setResults((data ?? []) as PostAuthor[]);
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_color')
+          .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
+          .limit(12);
+        if (error) {
+          console.error('Search failed:', error.message);
+          setResults([]);
+        } else {
+          setResults((data ?? []) as PostAuthor[]);
+        }
+        setCommunityResults([]);
       }
       setSearching(false);
     }, 250);
     return () => window.clearTimeout(t);
-  }, [query]);
+  }, [query, searchTab]);
 
   const fetchComments = useCallback(async (postId: string) => {
     const { data } = await supabase
@@ -203,13 +213,10 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
   );
 
   const createSanstha = useCallback(
-    async (name: string, emoji: string, color: string, description: string, city: string): Promise<boolean> => {
-      const { data, error } = await supabase
-        .from('sansthas')
-        .insert({ name, emoji, color, description, city: city || null, created_by: session?.user.id })
-        .select()
-        .single();
-      if (error || !data) return false;
+    async (name: string, emoji: string, color: string, description: string, city: string, isPrivate: boolean): Promise<boolean> => {
+      if (!session?.user.id) return false;
+      const created = await createSansthaWithPrivacy(session.user.id, name, emoji, color, description, city, isPrivate);
+      if (!created) return false;
       onSansthaCreated();
       return true;
     },
@@ -241,7 +248,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="search"
-            placeholder={t('searchPlaceholder')}
+            placeholder={t('searchPlaceholderUnified')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full rounded-full bg-slate-100 pl-10 pr-9 py-2.5 text-sm outline-none focus:ring-2 focus:ring-teal-200 focus:bg-white transition placeholder:text-slate-400"
@@ -260,31 +267,72 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
 
       {showSearch ? (
         <div className="bg-white min-h-[40vh]">
+          <div className="flex gap-2 px-4 pt-3 pb-2">
+            {(['people', 'communities'] as const).map((key) => (
+              <button
+                key={key}
+                onClick={() => setSearchTab(key)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  searchTab === key ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {key === 'people' ? t('searchPeople') : t('searchCommunities')}
+              </button>
+            ))}
+          </div>
           {searching ? (
             <div className="flex justify-center py-12">
               <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
             </div>
-          ) : results.length === 0 ? (
+          ) : searchTab === 'people' ? (
+            results.length === 0 ? (
+              <div className="text-center py-14 px-6">
+                <UserX className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+                <p className="text-sm font-semibold text-teal-900">{t('noPeopleFound')}</p>
+                <p className="text-sm text-slate-500 mt-1">{t('tryAnotherName')}</p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {results.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      onClick={() => {
+                        setQuery('');
+                        onOpenProfile(r.id);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                    >
+                      <Avatar name={r.username} color={r.avatar_color} size="md" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-teal-900 truncate">{r.display_name || r.username}</p>
+                        <p className="text-xs text-slate-400 truncate">@{r.username}</p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : communityResults.length === 0 ? (
             <div className="text-center py-14 px-6">
               <UserX className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
-              <p className="text-sm font-semibold text-teal-900">{t('noPeopleFound')}</p>
+              <p className="text-sm font-semibold text-teal-900">{t('noCommunitiesFound')}</p>
               <p className="text-sm text-slate-500 mt-1">{t('tryAnotherName')}</p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {results.map((r) => (
-                <li key={r.id}>
+              {communityResults.map((s) => (
+                <li key={s.id}>
                   <button
                     onClick={() => {
                       setQuery('');
-                      onOpenProfile(r.id);
+                      setFilterId(s.id);
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
                   >
-                    <Avatar name={r.username} color={r.avatar_color} size="md" />
+                    <Avatar name={s.name} color={s.color} size="md" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-teal-900 truncate">{r.display_name || r.username}</p>
-                      <p className="text-xs text-slate-400 truncate">@{r.username}</p>
+                      <p className="text-sm font-semibold text-teal-900 truncate">{s.emoji} {s.name}</p>
+                      <p className="text-xs text-slate-400 truncate">{[s.category, s.city].filter(Boolean).join(' · ')}</p>
                     </div>
                   </button>
                 </li>
@@ -304,7 +352,15 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
             onOpenProfile={onOpenProfile}
             onToast={onToast}
           />
-          <SansthaBar sansthas={sansthas} activeId={filterId} onSelect={setFilterId} onCreate={createSanstha} />
+          <SansthaBar
+            sansthas={sansthas}
+            activeId={filterId}
+            onSelect={setFilterId}
+            onCreate={createSanstha}
+            currentUserId={userId}
+            onToast={onToast}
+            onSansthaCreated={onSansthaCreated}
+          />
 
           {/* Mood filter */}
           <div className="bg-white border-b border-slate-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
@@ -324,7 +380,7 @@ export default function HomeFeed({ sansthas, reloadKey, onSansthaCreated, onOpen
                   moodFilter === m ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {MOOD_EMOJI[m]} {MOOD_LABELS[lang][m]}
+                {MOOD_EMOJI[m]} {moodLabel(lang, m)}
               </button>
             ))}
           </div>

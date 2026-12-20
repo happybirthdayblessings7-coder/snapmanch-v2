@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag, Lock, CalendarClock } from 'lucide-react';
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag, Lock, CalendarClock, Clock, Languages } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
-import { useI18n, MOODS, MOOD_LABELS, MOOD_EMOJI, type Mood } from '@/lib/i18n';
+import { useI18n, MOODS, moodLabel, MOOD_EMOJI, type Mood } from '@/lib/i18n';
 import type { Post, PostComment } from '@/lib/types';
 
 interface PostCardProps {
@@ -39,6 +39,8 @@ export default function PostCard({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
   const { t, lang } = useI18n();
   const lastTap = useRef(0);
   const [now, setNow] = useState(Date.now());
@@ -53,6 +55,7 @@ export default function PostCard({
   const author = post.profile;
   const isMine = post.user_id === currentUserId;
   const moodKey = MOODS.includes(post.mood as Mood) ? (post.mood as Mood) : null;
+  const scheduled = !!post.scheduled_at && new Date(post.scheduled_at).getTime() > now;
 
   const handleImageTap = useCallback(() => {
     const now = Date.now();
@@ -65,6 +68,32 @@ export default function PostCard({
       lastTap.current = now;
     }
   }, [likedByMe, onToggleLike, post.id]);
+
+  async function toggleTranslate() {
+    if (translated !== null) {
+      setTranslated(null);
+      return;
+    }
+    if (!post.caption) return;
+    setTranslating(true);
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(post.caption.slice(0, 480))}&langpair=en|${lang}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const text = data?.responseData?.translatedText;
+      if (typeof text === 'string' && text && !/^MYMEMORY WARNING/i.test(text)) {
+        setTranslated(text);
+      } else {
+        setTranslated(null);
+        alert(t('translateFailed'));
+      }
+    } catch {
+      setTranslated(null);
+      alert(t('translateFailed'));
+    } finally {
+      setTranslating(false);
+    }
+  }
 
   async function submitComment(e: React.FormEvent) {
     e.preventDefault();
@@ -94,10 +123,16 @@ export default function PostCard({
               )}
               {moodKey && (
                 <span className="shrink-0">
-                  {MOOD_EMOJI[moodKey]} {MOOD_LABELS[lang][moodKey]}
+                  {MOOD_EMOJI[moodKey]} {moodLabel(lang, moodKey)}
                 </span>
               )}
               {post.sanstha && <span className="truncate">{post.sanstha.emoji} {post.sanstha.name} ·</span>}
+              {scheduled && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0">
+                  <Clock className="w-2.5 h-2.5" />
+                  {t('scheduled')}
+                </span>
+              )}
               <span className="shrink-0">{formatTime(post.created_at)}</span>
             </div>
           </div>
@@ -278,8 +313,19 @@ export default function PostCard({
             >
               {author?.username}
             </button>
-            {post.caption}
+            {translated ?? post.caption}
           </p>
+        )}
+
+        {post.caption && !locked && post.caption.length > 12 && (
+          <button
+            onClick={toggleTranslate}
+            disabled={translating}
+            className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 transition disabled:opacity-60"
+          >
+            {translating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
+            {translated !== null ? t('translated') : t('translate')}
+          </button>
         )}
 
         {commentCount > 0 && (

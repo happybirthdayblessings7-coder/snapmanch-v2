@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Loader2, X } from 'lucide-react';
+import { Plus, Loader2, X, Globe, Lock, Share2, UserPlus } from 'lucide-react';
 import Avatar from '@/components/Avatar';
+import { createSansthaWithPrivacy, joinSansthaByCode } from '@/lib/groups';
 import type { Sanstha } from '@/lib/types';
 
 const EMOJIS = [
@@ -47,37 +48,62 @@ interface SansthaBarProps {
   sansthas: Sanstha[];
   activeId: string | null;
   onSelect: (id: string | null) => void;
-  onCreate: (name: string, emoji: string, color: string, description: string, city: string) => Promise<boolean>;
+  onCreate: (name: string, emoji: string, color: string, description: string, city: string, isPrivate: boolean) => Promise<boolean>;
+  currentUserId: string;
+  onToast: (msg: string) => void;
+  onSansthaCreated: () => void;
 }
 
-export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: SansthaBarProps) {
+export default function SansthaBar({ sansthas, activeId, onSelect, onCreate, currentUserId, onToast, onSansthaCreated }: SansthaBarProps) {
   const [showModal, setShowModal] = useState(false);
+  const [showJoin, setShowJoin] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [city, setCity] = useState('');
+  const [isPrivate, setIsPrivate] = useState(false);
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [color, setColor] = useState(COLORS[0]);
   const [customColor, setCustomColor] = useState('#0d9488');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     const finalColor = color === CUSTOM_COLOR ? customColor : color;
-    const ok = await onCreate(name.trim(), emoji, finalColor, description.trim(), city.trim());
+    const ok = await onCreate(name.trim(), emoji, finalColor, description.trim(), city.trim(), isPrivate);
     setBusy(false);
     if (ok) {
       setShowModal(false);
       setName('');
       setDescription('');
       setCity('');
+      setIsPrivate(false);
       setEmoji(EMOJIS[0]);
       setColor(COLORS[0]);
       setCustomColor('#0d9488');
     } else {
       setError('Could not create that community — the name may already exist.');
+    }
+  }
+
+  async function handleJoin(e: FormEvent) {
+    e.preventDefault();
+    const c = joinCode.trim();
+    if (!c || joining) return;
+    setJoining(true);
+    const res = await joinSansthaByCode(c);
+    setJoining(false);
+    if (res.ok) {
+      setJoinCode('');
+      setShowJoin(false);
+      onToast('Request sent — waiting for approval');
+      onSansthaCreated();
+    } else {
+      onToast('Could not join — check the code and try again.');
     }
   }
 
@@ -93,6 +119,16 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
               <Plus className="w-6 h-6 text-slate-400 group-hover:text-teal-700 transition" />
             </div>
             <span className="text-[11px] text-slate-600 max-w-[76px] text-center leading-tight">New Community</span>
+          </button>
+
+          <button
+            onClick={() => setShowJoin(true)}
+            className="flex flex-col items-center gap-1.5 shrink-0 group"
+          >
+            <div className="w-16 h-16 rounded-full border-2 border-dashed border-amber-400 group-hover:bg-amber-50 transition flex items-center justify-center">
+              <UserPlus className="w-6 h-6 text-amber-600" />
+            </div>
+            <span className="text-[11px] text-slate-600 max-w-[76px] text-center leading-tight">Join by code</span>
           </button>
 
           <button onClick={() => onSelect(null)} className="flex flex-col items-center gap-1.5 shrink-0">
@@ -122,6 +158,41 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
           ))}
         </div>
       </div>
+
+      {showJoin && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={() => setShowJoin(false)}>
+          <div
+            className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-6 pb-8 sm:pb-6 animate-slide-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold text-teal-900">Join by code</h2>
+              <button onClick={() => setShowJoin(false)} className="p-1.5 rounded-full hover:bg-slate-100 transition">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <form onSubmit={handleJoin} className="space-y-4">
+              <input
+                type="text"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="ABC123"
+                maxLength={6}
+                required
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-mono uppercase tracking-widest text-center outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+              />
+              <button
+                type="submit"
+                disabled={joining}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800 disabled:opacity-60"
+              >
+                {joining && <Loader2 className="w-4 h-4 animate-spin" />}
+                Join
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" onClick={() => setShowModal(false)}>
@@ -167,6 +238,26 @@ export default function SansthaBar({ sansthas, activeId, onSelect, onCreate }: S
                 maxLength={60}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
               />
+
+              <div className={`flex items-center justify-between rounded-xl border p-3 transition ${isPrivate ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}`}>
+                <div className="flex items-center gap-2">
+                  {isPrivate ? <Lock className="w-4 h-4 text-amber-600" /> : <Globe className="w-4 h-4 text-teal-700" />}
+                  <div>
+                    <p className="text-xs font-bold text-teal-900">{isPrivate ? 'Private' : 'Public'}</p>
+                    <p className="text-[10px] text-slate-500">
+                      {isPrivate ? 'Only people with the invite code can join' : 'Anyone can join and see posts'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPrivate((v) => !v)}
+                  aria-label="Toggle private community"
+                  className={`relative inline-block h-5 w-9 rounded-full transition ${isPrivate ? 'bg-amber-500' : 'bg-slate-300'}`}
+                >
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${isPrivate ? 'left-[18px]' : 'left-0.5'}`} />
+                </button>
+              </div>
 
               <div>
                 <p className="text-xs font-medium text-slate-500 mb-2">Pick an icon</p>

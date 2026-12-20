@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
-import { Loader2, LogOut, Grid3X3, Camera, Check, X, AlertTriangle, UserPlus, UserCheck, Home, Users, Clock, MapPin, Share2, Lock, CalendarClock } from 'lucide-react';
+import { Loader2, LogOut, Grid3X3, Camera, Check, X, AlertTriangle, UserPlus, UserCheck, Home, Users, Clock, MapPin, Share2, Lock, CalendarClock, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useFollow } from '@/lib/follows';
@@ -8,6 +8,7 @@ import { attachPostRelations, type PostRow } from '@/lib/posts';
 import Avatar from '@/components/Avatar';
 import PostModal from '@/components/PostModal';
 import FamilyPanel from '@/components/FamilyPanel';
+import FamilyGroupsPanel from '@/components/FamilyGroupsPanel';
 import type { Post, Profile as ProfileType, Sanstha } from '@/lib/types';
 
 interface ProfileScreenProps {
@@ -16,7 +17,7 @@ interface ProfileScreenProps {
   onDeleted?: () => void;
 }
 
-type ProfileTab = 'posts' | 'family' | 'communities' | 'capsules';
+type ProfileTab = 'posts' | 'family' | 'communities' | 'capsules' | 'scheduled';
 
 export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenProps) {
   const { session, profile: myProfile, refreshProfile, signOut } = useAuth();
@@ -49,7 +50,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       supabase
         .from('posts')
         .select(
-          `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at,
+          `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id,
            post_likes(user_id),
            comments(count)`
         )
@@ -113,14 +114,24 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   }
 
   const capsulePosts = posts.filter((p) => p.unlock_at);
+  const scheduledPosts = posts.filter((p) => p.scheduled_at && new Date(p.scheduled_at).getTime() > Date.now());
   const now = Date.now();
   const isCapsuleLocked = (p: Post) => !!p.unlock_at && new Date(p.unlock_at).getTime() > now;
+
+  async function deleteScheduledPost(postId: string) {
+    const { error } = await supabase.from('posts').delete().eq('id', postId);
+    if (!error) {
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+      onToast('Post deleted');
+    }
+  }
 
   const tabs: { key: ProfileTab; label: string; icon: typeof Grid3X3 }[] = [
     { key: 'posts', label: t('myPosts'), icon: Grid3X3 },
     { key: 'family', label: t('family'), icon: Home },
     { key: 'communities', label: t('myCommunities'), icon: Users },
-    { key: 'capsules', label: t('timeCapsules'), icon: Clock },
+    { key: 'capsules', label: t('timeCapsules'), icon: CalendarClock },
+    ...(isMe ? [{ key: 'scheduled' as ProfileTab, label: t('scheduled'), icon: Clock }] : []),
   ];
 
   return (
@@ -348,7 +359,16 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
         {tab === 'family' && (
           <>
             {isMe ? (
-              <FamilyPanel currentUserId={currentUserId} onToast={onToast} />
+              <div className="space-y-5 pt-4">
+                <FamilyPanel currentUserId={currentUserId} onToast={onToast} />
+                <div>
+                  <div className="px-4 mb-3">
+                    <h3 className="text-base font-bold text-teal-900">{t('familyGroups')}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">{t('privateHint')}</p>
+                  </div>
+                  <FamilyGroupsPanel onToast={onToast} />
+                </div>
+              </div>
             ) : (
               <p className="text-center text-sm text-slate-500 py-12">{t('familyCircle')}</p>
             )}
@@ -379,6 +399,46 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
               </ul>
             )}
           </div>
+        )}
+
+        {tab === 'scheduled' && isMe && (
+          <>
+            {scheduledPosts.length === 0 ? (
+              <div className="text-center py-14 px-6">
+                <Clock className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+                <p className="text-sm font-semibold text-teal-900">{t('scheduledEmpty')}</p>
+                <p className="text-sm text-slate-500 mt-1">{t('scheduledEmptyHint')}</p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {scheduledPosts.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                    <div className="w-12 h-12 rounded-xl bg-teal-50 overflow-hidden shrink-0 flex items-center justify-center">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      ) : (
+                        <Clock className="w-5 h-5 text-teal-700" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-teal-900 truncate">{p.caption || t('newPost')}</p>
+                      <p className="text-xs text-teal-700 flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3" />
+                        {t('scheduled')}: {new Date(p.scheduled_at!).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => deleteScheduledPost(p.id)}
+                      aria-label={t('removeMember')}
+                      className="p-2 rounded-full text-red-500 hover:bg-red-50 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
 
         {tab === 'capsules' && (
