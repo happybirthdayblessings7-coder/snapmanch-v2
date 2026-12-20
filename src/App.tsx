@@ -1,31 +1,37 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Home, Plus, User, Camera, Heart, LifeBuoy, ChevronDown, Mic } from 'lucide-react';
+import { Home, Plus, User, Camera, Heart, LifeBuoy, Mic, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { I18nProvider, useI18n, LANGUAGES } from '@/lib/i18n';
+import { I18nProvider, useI18n } from '@/lib/i18n';
 import { BuzurgProvider, useBuzurg } from '@/context/BuzurgContext';
+import { useNotifications, type AppNotification } from '@/lib/notifications';
+import { NotificationsDrawer } from '@/components/NotificationsDrawer';
 import GoogleTranslate from '@/components/GoogleTranslate';
 import AuthScreen from '@/screens/AuthScreen';
 import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import LocalHelpScreen from '@/screens/LocalHelpScreen';
-import NotificationsPanel from '@/components/NotificationsPanel';
 import Logo from '@/components/Logo';
 import type { Sanstha } from '@/lib/types';
 
 type Tab = 'home' | 'help' | 'profile';
 
 function Shell() {
-  const { session, profile: myProfile, loading } = useAuth();
-  const { t, lang, setLang } = useI18n();
-  const { buzurg, setBuzurg } = useBuzurg();  const [tab, setTab] = useState<Tab>('home');
+  const { session, loading } = useAuth();
+  const { t } = useI18n();
+  const { buzurg, setBuzurg } = useBuzurg();
+  const [tab, setTab] = useState<Tab>('home');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [sansthas, setSansthas] = useState<Sanstha[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+
+  const currentUserId = session?.user?.id ?? null;
+  const { notifications, loading: loadingNotifs, unreadCount, markAllRead } =
+    useNotifications(currentUserId);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -41,6 +47,18 @@ function Shell() {
     if (session) loadSansthas();
   }, [session, loadSansthas]);
 
+  function handleSelectNotification(item: AppNotification) {
+    setShowNotifications(false);
+    if (item.kind === 'follow' && item.actor?.id) {
+      setViewingUserId(item.actor.id);
+      setTab('profile');
+      return;
+    }
+    if (item.post_id) {
+      setTab('home');
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
@@ -52,7 +70,7 @@ function Shell() {
   if (!session) return <AuthScreen />;
 
   return (
-      <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
+    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className={`flex items-center justify-between px-4 py-3 gap-2 ${buzurg ? 'py-4' : ''}`}>
           <Logo size={28} withWordmark />
@@ -70,8 +88,17 @@ function Shell() {
             >
               👁 {t('buzurgMode')}
             </button>
-            <button onClick={() => setShowNotifications(true)} aria-label={t('notifications')} className="relative">
-              <Heart className="w-6 h-6 text-teal-900" />
+            <button
+              onClick={() => setShowNotifications(true)}
+              aria-label={t('notifications')}
+              className="relative p-1 rounded-full hover:bg-slate-100 transition"
+            >
+              <Bell className="w-6 h-6 text-teal-900" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </button>
             <Camera className="w-6 h-6 text-teal-900" aria-hidden />
           </div>
@@ -161,21 +188,15 @@ function Shell() {
         </div>
       )}
 
-      {showNotifications && (
-        <NotificationsPanel
-          currentUserId={session.user.id}
-          onClose={() => setShowNotifications(false)}
-          onOpenProfile={(userId) => {
-            setShowNotifications(false);
-            setViewingUserId(userId);
-            setTab('profile');
-          }}
-          onOpenHome={() => {
-            setShowNotifications(false);
-            setTab('home');
-          }}
-        />
-      )}
+      <NotificationsDrawer
+        open={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        notifications={notifications}
+        loading={loadingNotifs}
+        unreadCount={unreadCount}
+        onMarkAllRead={markAllRead}
+        onSelectNotification={handleSelectNotification}
+      />
     </div>
   );
 }
