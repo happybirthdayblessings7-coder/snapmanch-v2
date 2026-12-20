@@ -59,3 +59,15 @@ export async function attachCommentProfiles(rows: CommentRow[]): Promise<(Commen
   const profileMap = new Map<string, PostAuthor>((data ?? []).map((p) => [p.id, p]));
   return rows.map((r) => ({ ...r, profile: profileMap.get(r.user_id) ?? null }));
 }
+
+export async function updateComment(commentId: string, newBody: string): Promise<CommentRow> {
+  const { data, error } = await supabase
+    .from('comments')
+    .update({ body: newBody.trim() })
+    .eq('id', commentId)
+    .select('id, post_id, user_id, body, created_at')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
