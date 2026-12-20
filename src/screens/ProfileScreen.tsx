@@ -9,6 +9,7 @@ import Avatar from '@/components/Avatar';
 import PostModal from '@/components/PostModal';
 import FamilyPanel from '@/components/FamilyPanel';
 import FamilyGroupsPanel from '@/components/FamilyGroupsPanel';
+import SansthaMembersPanel from '@/components/SansthaMembersPanel';
 import type { Post, Profile as ProfileType, Sanstha } from '@/lib/types';
 
 interface ProfileScreenProps {
@@ -386,15 +387,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
             ) : (
               <ul className="space-y-2">
                 {mySansthas.map((s) => (
-                  <li key={s.id} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-3 py-2.5">
-                    <Avatar name={s.name} color={s.color} size="md" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-teal-900 truncate">
-                        {s.emoji} {s.name}
-                      </p>
-                      {s.city && <p className="text-xs text-slate-400 truncate">{s.city}</p>}
-                    </div>
-                  </li>
+                  <SansthaMembersPanel key={s.id} sanstha={s} onToast={onToast} />
                 ))}
               </ul>
             )}
