@@ -1,11 +1,29 @@
 import { useState, useRef, useEffect, type ChangeEvent } from 'react';
-import { ImagePlus, Loader2, Type, Image as ImageIcon, AlertCircle, Mic, MicOff, Lock, Globe, Users, Home, CalendarClock, Clock, X, Gift, Heart, Mail, Megaphone, CalendarDays } from 'lucide-react';
+import {
+  ImagePlus,
+  Loader2,
+  Type,
+  Image as ImageIcon,
+  AlertCircle,
+  Mic,
+  Lock,
+  Globe,
+  Users,
+  Home,
+  CalendarClock,
+  Clock,
+  X,
+  Gift,
+  Heart,
+  Mail,
+  Megaphone,
+  CalendarDays,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n';
 import { useMyFamilyGroups } from '@/lib/groups';
 import { getEventByCode, compressImage, type EventAlbum } from '@/lib/events';
-import Avatar from '@/components/Avatar';
 import type { Sanstha } from '@/lib/types';
 
 type Audience = 'public' | 'community' | 'family';
@@ -20,7 +38,7 @@ type TabKey = 'photo' | 'text';
 
 export default function CreatePostScreen({ sansthas, onClose, onPosted }: CreatePostScreenProps) {
   const { profile } = useAuth();
-  const { t, lang, speechLang } = useI18n();
+  const { t, speechLang } = useI18n();
   const { groups: familyGroups } = useMyFamilyGroups(profile?.id ?? null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TabKey>('photo');
@@ -114,78 +132,14 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
         else interimText += chunk;
       }
       if (finalText) {
-        setCaption((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${finalText}`.slice(0, 500));
-        setInterim('');
-      } else {
-        setInterim(interimText);
-      }
-    };
-    rec.onend = () => {
-      setListening(false);
-      setInterim('');
-    };
-    rec.onerror = (e: any) => {
-      setListening(false);
-      setInterim('');
-      if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
-        setError(t('micDenied'));
-      } else if (e?.error === 'audio-capture') {
-        setError(t('micNoMic'));
-      } else if (e?.error !== 'aborted' && e?.error !== 'no-speech') {
-        setError(t('micUnsupported'));
-      }
-    };
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-      setListening(true);
-    } catch {
-      setError(t('micUnsupported'));
-    }
-  }
-
-  async function handlePostNow() {
-    const text = caption.trim();
-    if (busy) return;
-    if (tab === 'photo' && !file) {
-      setError('Please choose a photo first.');
-      return;
-    }
-    if (tab === 'text' && !text) {
-      setError('Write something before posting.');
-      return;
-    }
-    if (audience === 'community' && !sansthaId) {
-      setError('Pick a community for a Community post, or switch the audience.');
-      return;
-    }
-    if (audience === 'family' && !familyId) {
-      setError('Pick a family group for a Family post, or switch the audience.');
-      return;
-    }
-    if (capsuleOn && !unlockAt) {
-      setError('Pick an unlock date and time for the time capsule.');
-      return;
-    }
-    if (scheduleOn && !scheduleAt) {
-      setError('Pick a date and time to schedule the post.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData.session?.user.id;
-      if (!userId) throw new Error('Not signed in');
-
-      let imageUrl: string | null = null;
-      if (tab === 'photo' && file) {
-        const compressed = await compressImage(file);
-        const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-        const { error: uploadError } = await supabase.storage.from('posts').upload(path, compressed, {
-          contentType: 'image/jpeg',
-          upsert: false,
-        });
+        setCaption((prev) =>
+          `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${finalText}`.slice(0, 500) ); setInterim(''); } else { setInterim(interimText); } }; rec.onend = () => { setListening(false); setInterim(''); }; rec.onerror = (e: any) => { setListening(false); setInterim(''); if (e?.error === 'not-allowed' \vert{}\vert{} e?.error === 'service-not-allowed') { setError(t('micDenied')); } else if (e?.error === 'audio-capture') { setError(t('micNoMic')); } else if (e?.error !== 'aborted' && e?.error !== 'no-speech') { setError(t('micUnsupported')); } }; recognitionRef.current = rec; try { rec.start(); setListening(true); } catch { setError(t('micUnsupported')); } }  async function handlePostNow() { const text = caption.trim(); if (busy) return; if (tab === 'photo' && !file) { setError('Please choose a photo first.'); return; } if (tab === 'text' && !text) { setError('Write something before posting.'); return; } if (audience === 'community' && !sansthaId) { setError('Pick a community for a Community post, or switch the audience.'); return; } if (audience === 'family' && !familyId) { setError('Pick a family group for a Family post, or switch the audience.'); return; } if (capsuleOn && !unlockAt) { setError('Pick an unlock date and time for the time capsule.'); return; } if (scheduleOn && !scheduleAt) { setError('Pick a date and time to schedule the post.'); return; } setBusy(true); setError(null); try { const { data: sessionData } = await supabase.auth.getSession(); const userId = sessionData.session?.user.id; if (!userId) throw new Error('Not signed in');  let imageUrl: string \vert{} null = null; if (tab === 'photo' && file) { const compressed = await compressImage(file); const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const { error: uploadError } = await supabase.storage
+          .from('posts')
+          .upload(path, compressed, {
+            contentType: 'image/jpeg',
+            upsert: false,
+          });
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(path);
         imageUrl = urlData.publicUrl;
@@ -233,9 +187,19 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     return d.toISOString().slice(0, 16);
   })();
 
-  const audienceOptions: { key: Audience; label: string; desc: string; icon: typeof Globe }[] = [
+  const audienceOptions: {
+    key: Audience;
+    label: string;
+    desc: string;
+    icon: typeof Globe;
+  }[] = [
     { key: 'public', label: t('audiencePublic'), desc: t('audiencePublicDesc'), icon: Globe },
-    { key: 'community', label: t('audienceCommunity'), desc: t('audienceCommunityDesc'), icon: Users },
+    {
+      key: 'community',
+      label: t('audienceCommunity'),
+      desc: t('audienceCommunityDesc'),
+      icon: Users,
+    },
     { key: 'family', label: t('audienceFamily'), desc: t('audienceFamilyDesc'), icon: Home },
   ];
 
@@ -263,10 +227,16 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
           <div className="mx-4 mt-4 flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
             <CalendarDays className="w-5 h-5 text-amber-600 shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-teal-900 truncate">{t('postingToEvent')}: {event.name}</p>
+              <p className="text-xs font-bold text-teal-900 truncate">
+                {t('postingToEvent')}: {event.name}
+              </p>
               <p className="text-[11px] text-amber-700 font-mono">{event.event_code}</p>
             </div>
-            <button onClick={() => setEvent(null)} aria-label="Remove event" className="p-1.5 rounded-full hover:bg-amber-100 transition">
+            <button
+              onClick={() => setEvent(null)}
+              aria-label="Remove event"
+              className="p-1.5 rounded-full hover:bg-amber-100 transition"
+            >
               <X className="w-4 h-4 text-amber-700" />
             </button>
           </div>
@@ -303,10 +273,20 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
         <div className="px-4 pt-5 space-y-5">
           {tab === 'photo' && (
             <div>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+              />
               {preview ? (
                 <div className="relative rounded-2xl overflow-hidden border border-slate-200">
-                  <img src={preview} alt="Selected preview" className="w-full aspect-square object-cover" />
+                  <img
+                    src={preview}
+                    alt="Selected preview"
+                    className="w-full aspect-square object-cover"
+                  />
                   <div className="absolute inset-x-0 bottom-0 flex gap-2 justify-center bg-gradient-to-t from-black/70 to-transparent p-3">
                     <button
                       type="button"
@@ -333,7 +313,9 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   <div className="w-16 h-16 rounded-2xl bg-teal-600 flex items-center justify-center">
                     <ImagePlus className="w-8 h-8 text-white" strokeWidth={1.6} />
                   </div>
-                  <span className="text-base font-bold text-teal-800">Choose Photo from Gallery</span>
+                  <span className="text-base font-bold text-teal-800">
+                    Choose Photo from Gallery
+                  </span>
                   <span className="text-xs text-teal-600">JPG or PNG, up to 10 MB</span>
                 </button>
               )}
@@ -349,7 +331,9 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                 type="button"
                 onClick={toggleMic}
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  listening ? 'bg-red-50 text-red-600 animate-pulse' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  listening
+                    ? 'bg-red-50 text-red-600 animate-pulse'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 <Mic className="w-3.5 h-3.5" />
@@ -401,27 +385,21 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   key={key}
                   type="button"
                   onClick={() => setAudience(key)}
-                  className={`flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs font-semibold border-2 transition ${
-                    audience === key
-                      ? key === 'family'
-                        ? 'border-amber-500 bg-amber-50 text-amber-700'
-                        : 'border-teal-600 bg-teal-50 text-teal-800'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </button>
-              ))}
+                  className={`flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs font-semibold border-2 transition ${ audience === key ? key === 'family' ? 'border-amber-500 bg-amber-50 text-amber-700' : 'border-teal-600 bg-teal-50 text-teal-800' : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300' }`} > <Icon className="w-4 h-4" /> {label} </button> ))} </div> <p className="text-[11px] text-slate-400 mt-1.5"> {audienceOptions.find((a) => a.key === audience)?.desc} </p> </div>  {/* Community selector */} {audience === 'community' && ( <div> <label htmlFor="community-select" className="text-sm font-semibold text-teal-900 block mb-2" > Select Community </label> {sansthas.length === 0 ? ( <p className="text-xs text-slate-500 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5"> No communities available yet. Join or create a community first. </p> ) : ( <select id="community-select" value={sansthaId} onChange={(e) => { setSansthaId(e.target.value); setError(null); }} className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition" > <option value="">Choose a community...</option> {sansthas.map((s) => ( <option key={s.id} value={s.id}> {s.emoji} {s.name} {s.city ? ` (${s.city})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
-            <p className="text-[11px] text-slate-400 mt-1.5">
-              {audienceOptions.find((a) => a.key === audience)?.desc}
-            </p>
-          </div>
+          )}
 
+          {/* Family selector */}
           {audience === 'family' && (
             <div>
-              <label htmlFor="family-select" className="text-sm font-semibold text-teal-900 block mb-2">
+              <label
+                htmlFor="family-select"
+                className="text-sm font-semibold text-teal-900 block mb-2"
+              >
                 {t('selectFamily')}
               </label>
               {familyGroups.length === 0 ? (
@@ -432,7 +410,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                 <select
                   id="family-select"
                   value={familyId}
-                  onChange={(e) => setFamilyId(e.target.value)}
+                  onChange={(e) => {
+                    setFamilyId(e.target.value);
+                    setError(null);
+                  }}
                   className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
                 >
                   <option value="">{t('selectFamily')}</option>
@@ -447,119 +428,16 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
           )}
 
           {/* Time capsule: datetime + quick templates */}
-          <div className={`rounded-2xl border p-4 ${capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
-            <button type="button" onClick={() => setCapsuleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
-              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <CalendarClock className={`w-4 h-4 ${capsuleOn ? 'text-amber-600' : 'text-slate-400'}`} />
-                {t('unlockDate')}
-              </span>
-              <span
-                className={`relative inline-block h-5 w-9 rounded-full transition ${capsuleOn ? 'bg-amber-500' : 'bg-slate-300'}`}
-              >
-                <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${capsuleOn ? 'left-[18px]' : 'left-0.5'}`}
-                />
-              </span>
-            </button>
-            {capsuleOn && (
-              <div className="mt-3">
-                <input
-                  type="datetime-local"
-                  value={unlockAt}
-                  min={localNow}
-                  onChange={(e) => setUnlockAt(e.target.value)}
-                  className="w-full rounded-xl border border-amber-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition"
-                />
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {capsuleTemplates.map(({ label, icon: Icon, days }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => applyTemplate(days)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 transition"
-                    >
-                      <Icon className="w-3 h-3" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-amber-700 mt-1.5 flex items-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  {t('unlockHint')}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Schedule post */}
-          <div className={`rounded-2xl border p-4 ${scheduleOn ? 'border-teal-300 bg-teal-50/60' : 'border-slate-200 bg-white'}`}>
-            <button type="button" onClick={() => setScheduleOn((v) => !v)} className="flex items-center justify-between w-full text-left">
-              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <Clock className={`w-4 h-4 ${scheduleOn ? 'text-teal-700' : 'text-slate-400'}`} />
-                {t('schedulePost')}
-              </span>
-              <span
-                className={`relative inline-block h-5 w-9 rounded-full transition ${scheduleOn ? 'bg-teal-600' : 'bg-slate-300'}`}
-              >
-                <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${scheduleOn ? 'left-[18px]' : 'left-0.5'}`}
-                />
-              </span>
-            </button>
-            {scheduleOn && (
-              <div className="mt-3">
-                <input
-                  type="datetime-local"
-                  value={scheduleAt}
-                  min={localNow}
-                  onChange={(e) => setScheduleAt(e.target.value)}
-                  className="w-full rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition"
-                />
-                <p className="text-[11px] text-teal-700 mt-1.5 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {t('scheduleHint')}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Official notice toggle (community admins/moderators) */}
-          {audience === 'community' && sansthaId && isSansthaAdmin && (
+          <div
+            className={`rounded-2xl border p-4 ${
+              capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
+            }`}
+          >
             <button
               type="button"
-              onClick={() => setIsNotice((v) => !v)}
-              className={`w-full flex items-center justify-between rounded-2xl border p-4 transition ${
-                isNotice ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
-              }`}
+              onClick={() => setCapsuleOn((v) => !v)}
+              className="flex items-center justify-between w-full text-left"
             >
               <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <Megaphone className={`w-4 h-4 ${isNotice ? 'text-amber-600' : 'text-slate-400'}`} />
-                {t('pinNotice')}
-              </span>
-              <span className={`relative inline-block h-5 w-9 rounded-full transition ${isNotice ? 'bg-amber-500' : 'bg-slate-300'}`}>
-                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${isNotice ? 'left-[18px]' : 'left-0.5'}`} />
-              </span>
-            </button>
-          )}
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handlePostNow}
-            disabled={!canPost}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-600/30 transition active:scale-[0.98] hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-          >
-            {busy && <Loader2 className="w-5 h-5 animate-spin" />}
-            {busy ? t('posting') : t('postNow')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+                <CalendarClock
+                  className={`w-4 h-4 ${capsuleOn ? 'text-amber-600' : 'text-
