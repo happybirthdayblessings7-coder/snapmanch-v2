@@ -11,6 +11,10 @@ export interface FamilyGroup {
   invite_code: string;
   created_by: string;
   created_at: string;
+  unique_id?: string | null;
+  is_private?: boolean;
+  description?: string | null;
+  cover_url?: string | null;
 }
 
 export interface GroupMemberRow {
@@ -41,10 +45,11 @@ async function attachProfiles(rows: Omit<GroupMemberRow, 'profile'>[]): Promise<
   return rows.map((r) => ({ ...r, profile: byId.get(r.user_id) ?? null }));
 }
 
-export async function createFamilyGroup(name: string): Promise<FamilyGroup | null> {
+export async function createFamilyGroup(name: string, isPrivate = false): Promise<FamilyGroup | null> {
+  const { data: uid } = await supabase.rpc('next_entity_id', { prefix: 'SM-F' });
   const { data: group, error } = await supabase
     .from('family_groups')
-    .insert({ name: name.trim(), invite_code: generateInviteCode() })
+    .insert({ name: name.trim(), invite_code: generateInviteCode(), unique_id: uid as string | undefined, is_private: isPrivate })
     .select()
     .maybeSingle();
   if (error || !group) {
@@ -235,6 +240,7 @@ export async function createSansthaWithPrivacy(
   city: string,
   isPrivate: boolean,
 ): Promise<Sanstha | null> {
+  const { data: uid } = await supabase.rpc('next_entity_id', { prefix: 'SM-C' });
   const { data, error } = await supabase
     .from('sansthas')
     .insert({
@@ -246,6 +252,7 @@ export async function createSansthaWithPrivacy(
       created_by: userId,
       is_private: isPrivate,
       invite_code: generateInviteCode(),
+      unique_id: uid as string | undefined,
     })
     .select()
     .maybeSingle();

@@ -8,6 +8,8 @@ export interface EventAlbum {
   event_date: string | null;
   created_by: string;
   created_at: string;
+  unique_id?: string | null;
+  cover_url?: string | null;
 }
 
 export function generateEventCode(): string {
@@ -21,9 +23,10 @@ export async function createEvent(name: string, eventDate: string | null): Promi
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
   if (!userId) return null;
+  const { data: uid } = await supabase.rpc('next_entity_id', { prefix: 'SM-E' });
   const { data, error } = await supabase
     .from('events')
-    .insert({ name: name.trim(), event_code: generateEventCode(), event_date: eventDate || null })
+    .insert({ name: name.trim(), event_code: generateEventCode(), event_date: eventDate || null, unique_id: uid as string | undefined })
     .select()
     .maybeSingle();
   if (error || !data) {

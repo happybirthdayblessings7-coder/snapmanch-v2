@@ -6,6 +6,14 @@ export interface Profile {
   city: string | null;
   avatar_color: string;
   created_at: string;
+  unique_id?: string | null;
+  avatar_url?: string | null;
+  cover_url?: string | null;
+  link_instagram?: string | null;
+  link_youtube?: string | null;
+  link_facebook?: string | null;
+  link_website?: string | null;
+  link_whatsapp?: string | null;
 }
 
 export interface Sanstha {
@@ -20,6 +28,13 @@ export interface Sanstha {
   created_at: string;
   is_private: boolean;
   invite_code: string | null;
+  unique_id?: string | null;
+  cover_url?: string | null;
+  link_instagram?: string | null;
+  link_youtube?: string | null;
+  link_facebook?: string | null;
+  link_website?: string | null;
+  link_whatsapp?: string | null;
 }
 
 export interface SansthaWithStats extends Sanstha {

@@ -1,22 +1,28 @@
 import { useEffect, useState } from 'react';
-import { X, Heart, Loader2, Trash2 } from 'lucide-react';
+import { X, Heart, Loader2, Trash2, Bookmark, Link2, Send, MessageCircle, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { attachCommentProfiles, type CommentRow } from '@/lib/posts';
+import { toggleSave } from '@/lib/ids';
+import { useI18n } from '@/lib/i18n';
 import Avatar from '@/components/Avatar';
 import type { Post, PostComment } from '@/lib/types';
 
 interface PostModalProps {
   post: Post;
   currentUserId: string;
+  saved: boolean;
+  onToggleSave: (postId: string, saved: boolean) => void;
   onClose: () => void;
   onDeleted: (postId: string) => void;
 }
 
-export default function PostModal({ post, currentUserId, onClose, onDeleted }: PostModalProps) {
+export default function PostModal({ post, currentUserId, saved, onToggleSave, onClose, onDeleted }: PostModalProps) {
+  const { t } = useI18n();
   const [comments, setComments] = useState<PostComment[]>([]);
   const [loadingComments, setLoadingComments] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +61,25 @@ export default function PostModal({ post, currentUserId, onClose, onDeleted }: P
     }
   }
 
+  async function copyLink() {
+    const url = `${window.location.origin}/?post=${post.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
+  function sharePost() {
+    const url = `${window.location.origin}/?post=${post.id}`;
+    const message = post.caption ? `${post.caption.slice(0, 120)} — ${url}` : url;
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+  }
+
   const likeCount = post.post_likes?.length ?? 0;
+  const commentCount = comments.length || post.comments?.[0]?.count || 0;
   const author = post.profile;
   const isOwner = post.user_id === currentUserId;
 
@@ -82,7 +106,13 @@ export default function PostModal({ post, currentUserId, onClose, onDeleted }: P
 
         <div className="flex-1 overflow-y-auto">
           {post.image_url ? (
-            <img src={post.image_url} alt={post.caption ?? 'Post'} className="w-full max-h-[45vh] object-contain bg-slate-900" />
+            <div className="bg-slate-100 p-3">
+              <img
+                src={post.image_url}
+                alt={post.caption ?? 'Post'}
+                className="w-full max-h-[45vh] object-contain rounded-xl bg-slate-100"
+              />
+            </div>
           ) : (
             <div className="relative px-5 py-8 bg-gradient-to-br from-white via-teal-50/40 to-amber-50/40">
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500" />
@@ -91,10 +121,30 @@ export default function PostModal({ post, currentUserId, onClose, onDeleted }: P
           )}
 
           <div className="px-4 py-3">
-            <p className="text-sm font-semibold text-teal-900 flex items-center gap-1.5">
-              <Heart className="w-4 h-4 text-amber-600 fill-amber-600" />
-              {likeCount} {likeCount === 1 ? 'like' : 'likes'}
-            </p>
+            <div className="flex items-center gap-4 text-xs text-slate-500">
+              <span className="flex items-center gap-1">
+                <Heart className="w-3.5 h-3.5 text-amber-600 fill-amber-600" />
+                {likeCount} {likeCount === 1 ? 'like' : 'likes'}
+              </span>
+              <span className="flex items-center gap-1">
+                <MessageCircle className="w-3.5 h-3.5" />
+                {commentCount} {commentCount === 1 ? 'comment' : 'comments'}
+              </span>
+              <div className="flex-1" />
+              <button
+                onClick={() => onToggleSave(post.id, saved)}
+                aria-label={saved ? 'Remove bookmark' : 'Save post'}
+                className={`p-1.5 rounded-full transition active:scale-90 ${saved ? 'text-amber-600' : 'text-slate-400 hover:text-teal-800'}`}
+              >
+                <Bookmark className={`w-5 h-5 ${saved ? 'fill-amber-600' : ''}`} />
+              </button>
+              <button onClick={copyLink} aria-label="Copy link" className="p-1.5 rounded-full text-slate-400 hover:text-teal-800 transition active:scale-90">
+                {copied ? <Check className="w-5 h-5 text-emerald-600" /> : <Link2 className="w-5 h-5" />}
+              </button>
+              <button onClick={sharePost} aria-label="Share" className="p-1.5 rounded-full text-slate-400 hover:text-teal-800 transition active:scale-90">
+                <Send className="w-5 h-5" />
+              </button>
+            </div>
             {post.caption && post.image_url && (
               <p className="text-sm text-slate-700 mt-1.5 leading-relaxed whitespace-pre-wrap break-words">{post.caption}</p>
             )}
@@ -132,34 +182,35 @@ export default function PostModal({ post, currentUserId, onClose, onDeleted }: P
         </div>
 
         {isOwner && (
-          <div className="border-t border-slate-100 px-4 py-3">
+          <div className="border-t border-slate-100 px-4 py-2.5">
             {!confirming ? (
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-sm font-semibold text-white transition hover:bg-red-700 active:scale-[0.98]"
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
                 Delete Post
               </button>
             ) : (
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
+                <span className="text-xs text-slate-500 flex-1">Delete this post?</span>
                 <button
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                  className="flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
                 >
-                  {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   {deleting ? 'Deleting…' : 'Yes, delete'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
                   disabled={deleting}
-                  className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
+                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
               </div>
             )}
