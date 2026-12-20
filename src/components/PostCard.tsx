@@ -1,5 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Trash2, Loader2, Flag, Lock, CalendarClock, Clock, Languages } from 'lucide-react';
+import {
+  Heart,
+  MessageCircle,
+  Send,
+  Bookmark,
+  MoreHorizontal,
+  Trash2,
+  Loader2,
+  Flag,
+  Lock,
+  CalendarClock,
+  Clock,
+  Languages,
+} from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
 import { useI18n, MOODS, moodLabel, MOOD_EMOJI, type Mood } from '@/lib/i18n';
@@ -10,7 +23,7 @@ interface PostCardProps {
   comments: PostComment[];
   likedByMe: boolean;
   currentUserId: string;
-  onToggleLike: (postId: string, liked: boolean) ="> void;
+  onToggleLike: (postId: string, liked: boolean) => void;
   onAddComment: (postId: string, body: string) => Promise<void>;
   onOpenComments: (post: Post) => void;
   onShare: (post: Post) => Promise<void>;
@@ -31,8 +44,17 @@ function getCountdown(iso: string, now: number) {
 }
 
 export default function PostCard({
-  post, comments, likedByMe, currentUserId, onToggleLike, onAddComment,
-  onOpenComments, onShare, onDelete, onOpenProfile, formatTime,
+  post,
+  comments,
+  likedByMe,
+  currentUserId,
+  onToggleLike,
+  onAddComment,
+  onOpenComments,
+  onShare,
+  onDelete,
+  onOpenProfile,
+  formatTime,
 }: PostCardProps) {
   const [burst, setBurst] = useState(false);
   const [myComment, setMyComment] = useState('');
@@ -62,7 +84,11 @@ export default function PostCard({
   const moodKey = MOODS.includes(post.mood as Mood) ? (post.mood as Mood) : null;
   const scheduled = !!post.scheduled_at && new Date(post.scheduled_at).getTime() > now;
   const unlockDateText = post.unlock_at
-    ? new Date(post.unlock_at).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(post.unlock_at).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
     : '';
 
   const handleImageTap = useCallback(() => {
@@ -78,17 +104,28 @@ export default function PostCard({
   }, [likedByMe, onToggleLike, post.id]);
 
   async function toggleTranslate() {
-    if (translated !== null) { setTranslated(null); return; }
+    if (translated !== null) {
+      setTranslated(null);
+      return;
+    }
     if (!post.caption) return;
     setTranslating(true);
     try {
-      const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(post.caption.slice(0, 480))}&langpair=en|${lang}`);
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
+        post.caption.slice(0, 480)
+      )}&langpair=en|${lang}`;
+      const res = await fetch(url);
       const data = await res.json();
       const text = data?.responseData?.translatedText;
-      if (typeof text === 'string' && text && !/^MYMEMORY WARNING/i.test(text)) setTranslated(text);
-      else { setTranslated(null); alert(t('translateFailed')); }
+      if (typeof text === 'string' && text && !/^MYMEMORY WARNING/i.test(text)) {
+        setTranslated(text);
+      } else {
+        setTranslated(null);
+        alert(t('translateFailed'));
+      }
     } catch {
-      setTranslated(null); alert(t('translateFailed'));
+      setTranslated(null);
+      alert(t('translateFailed'));
     } finally {
       setTranslating(false);
     }
@@ -105,36 +142,95 @@ export default function PostCard({
   }
 
   return (
-    <article className={post.is_notice ? 'bg-amber-50/30 border-b border-amber-200 border-l-4 border-l-amber-500' : 'bg-white border-b border-slate-100'}>
+    <article
+      className={
+        post.is_notice
+          ? 'bg-amber-50/30 border-b border-amber-200 border-l-4 border-l-amber-500'
+          : 'bg-white border-b border-slate-100'
+      }
+    >
       {post.is_notice && (
         <div className="flex items-center gap-1.5 bg-amber-100/80 px-4 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-900">
-          <span>📢</span><span>Official {t('notice')}</span>
+          <span>📢</span>
+          <span>Official {t('notice')}</span>
         </div>
       )}
       <div className="flex items-center gap-3 px-4 py-2.5">
-        <button onClick={() => author && onOpenProfile(author.id)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-          <Avatar '?'} 'from-teal-600 ?? color="{author?.avatar_color" name="{author?.username" ring size="md" to-teal-800'}/>
+        <button
+          onClick={() => author && onOpenProfile(author.id)}
+          className="flex items-center gap-3 flex-1 min-w-0 text-left"
+        >
+          <Avatar
+            name={author?.username ?? '?'}
+            color={author?.avatar_color ?? 'from-teal-600 to-teal-800'}
+            size="md"
+            ring
+          />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-teal-900 leading-tight truncate">{author?.display_name || author?.username || 'Unknown'}</p>
+            <p className="text-sm font-semibold text-teal-900 leading-tight truncate">
+              {author?.display_name || author?.username || 'Unknown'}
+            </p>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
-              {post.visibility === 'family' && <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0"><Lock className="w-2.5 h-2.5"/>{t('family')}</span>}
-              {moodKey && <span className="shrink-0">{MOOD_EMOJI[moodKey]} {moodLabel(lang, moodKey)}</span>}
-              {post.sanstha && <span className="truncate">{post.sanstha.emoji} {post.sanstha.name} ·</span>}
-              {scheduled && <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0"><Clock className="w-2.5 h-2.5"/>{t('scheduled')}</span>}
+              {post.visibility === 'family' && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0">
+                  <Lock className="w-2.5 h-2.5" />
+                  {t('family')}
+                </span>
+              )}
+              {moodKey && (
+                <span className="shrink-0">
+                  {MOOD_EMOJI[moodKey]} {moodLabel(lang, moodKey)}
+                </span>
+              )}
+              {post.sanstha && (
+                <span className="truncate">
+                  {post.sanstha.emoji} {post.sanstha.name} ·
+                </span>
+              )}
+              {scheduled && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0">
+                  <Clock className="w-2.5 h-2.5" />
+                  {t('scheduled')}
+                </span>
+              )}
               <span className="shrink-0">{formatTime(post.created_at)}</span>
             </div>
           </div>
         </button>
         <div className="relative">
-          <button onClick={() => setMenuOpen((v) => !v)} className="p-2 rounded-full hover:bg-slate-100 transition" aria-label="Post options"><MoreHorizontal className="w-5 h-5 text-slate-500"/></button>
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            className="p-2 rounded-full hover:bg-slate-100 transition"
+            aria-label="Post options"
+          >
+            <MoreHorizontal className="w-5 h-5 text-slate-500" />
+          </button>
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
                 {isMine ? (
-                  <button onClick={() => { setMenuOpen(false); setConfirming(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"><Trash2 className="w-4 h-4"/>Delete Post</button>
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setConfirming(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Post
+                  </button>
                 ) : (
-                  <button onClick={() => { setMenuOpen(false); setReporting(true); }} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"><Flag className="w-4 h-4"/>Report post</button>
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setReporting(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <Flag className="w-4 h-4" />
+                    Report post
+                  </button>
                 )}
               </div>
             </>
@@ -142,25 +238,32 @@ export default function PostCard({
         </div>
       </div>
 
-      {reporting && <ReportModal (r, onSubmit="{async" title="this post"> { const { reportPost } = await import('@/lib/reports'); await reportPost(post.id, r, d); }} onClose={() => setReporting(false)} onDone={() => setReporting(false)} />}
-
-      {confirming && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => !deleting && setConfirming(false)}>
-          <div className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0"><Trash2 className="w-5 h-5 text-red-600"/></div>
-              <h3 className="text-base font-bold text-teal-900">Delete this post?</h3>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">This post, along with its likes and comments, will be gone for good.</p>
-            <div className="flex gap-2 mt-5">
-              <button onClick={async () => { setDeleting(true); try { await onDelete(post.id); } finally { setDeleting(false); setConfirming(false); } }} disabled={deleting} className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60">
-                {deleting && <Loader2 className="w-4 h-4 animate-spin"/>}{deleting ? 'Deleting…' : 'Delete'}
-              </button>
-              <button onClick={() => setConfirming(false)} disabled={deleting} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60">Cancel</button>
-            </div>
-          </div>
-        </div>
+      {reporting && (
+        <ReportModal
+          title="this post"
+          onSubmit={async (reason, details) => {
+            const { reportPost } = await import('@/lib/reports');
+            await reportPost(post.id, reason, details);
+          }}
+          onClose={() => setReporting(false)}
+          onDone={() => setReporting(false)}
+        />
       )}
 
-      {post.image_url ? (
-        <div className="relative select-none" onClick={handleImage
+      {confirming && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !deleting && setConfirming(false)}
+        >
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5 text-red-600" />
+              </div>
+              <h3 className="text-base font-bold text-teal-900">Delete this post?</h3>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed
+            
