@@ -71,3 +71,15 @@ export async function updateComment(commentId: string, newBody: string): Promise
   if (error) throw error;
   return data;
 }
+
+export async function updatePostCaption(postId: string, caption: string): Promise<{ id: string; caption: string | null }> {
+  const { data, error } = await supabase
+    .from('posts')
+    .update({ caption: caption.trim() })
+    .eq('id', postId)
+    .select('id, caption')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
