@@ -345,14 +345,3 @@ export default function FamilyGroupsPanel({ onToast }: { onToast: (m: string) =>
           {t('createFamilyGroup')}
         </p>
         <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t('familyGroupName')}
-          maxLength={40}
-          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-        />
-        <button
-          type="submit"
-          disabled={!name.trim() || creating}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-2
