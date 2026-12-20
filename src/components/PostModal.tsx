@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { X, Heart, Loader2, Trash2, Bookmark, Link2, Send, MessageCircle, Check, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { attachCommentProfiles, updateComment, updatePostCaption, type CommentRow } from '@/lib/posts';
+import { recordPostShare } from '@/lib/notifications';
 import { useI18n } from '@/lib/i18n';
 import Avatar from '@/components/Avatar';
 import type { Post, PostComment } from '@/lib/types';
@@ -173,6 +174,7 @@ export default function PostModal({
   function sharePost() {
     const url = `${window.location.origin}/?post=${post.id}`;
     const message = postCaption ? `${postCaption.slice(0, 120)} — ${url}` : url;
+    void recordPostShare(post.id);
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
   }
 
