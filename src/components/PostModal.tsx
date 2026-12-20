@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { X, Heart, Loader2, Trash2, Bookmark, Link2, Send, MessageCircle, Check } from 'lucide-react';
+import { X, Heart, Loader2, Trash2, Bookmark, Link2, Send, MessageCircle, Check, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { attachCommentProfiles, type CommentRow } from '@/lib/posts';
+import { attachCommentProfiles, updateComment, type CommentRow } from '@/lib/posts';
 import { useI18n } from '@/lib/i18n';
 import Avatar from '@/components/Avatar';
 import type { Post, PostComment } from '@/lib/types';
@@ -28,6 +28,9 @@ export default function PostModal({
   const [loadingComments, setLoadingComments] = useState(true);
   const [newComment, setNewComment] = useState('');
   const [postingComment, setPostingComment] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -78,6 +81,32 @@ export default function PostModal({
       }
     } finally {
       setPostingComment(false);
+    }
+  }
+
+  function startEditComment(comment: PostComment) {
+    setEditingCommentId(comment.id);
+    setEditingBody(comment.body);
+  }
+
+  function cancelEditComment() {
+    setEditingCommentId(null);
+    setEditingBody('');
+  }
+
+  async function handleSaveEditComment(commentId: string) {
+    const trimmed = editingBody.trim();
+    if (!trimmed || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      const updated = await updateComment(commentId, trimmed);
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? { ...c, body: updated.body } : c))
+      );
+      setEditingCommentId(null);
+      setEditingBody('');
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -232,29 +261,79 @@ export default function PostModal({
               <p className="text-sm text-slate-400 text-center py-6">No comments yet.</p>
             ) : (
               <div className="space-y-3">
-                {comments.map((c) => (
-                  <div key={c.id} className="flex gap-2.5">
-                    <Avatar
-                      name={c.profile?.username ?? '?'}
-                      color={c.profile?.avatar_color ?? 'from-teal-600 to-teal-800'}
-                      size="sm"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm leading-relaxed">
-                        <span className="font-semibold mr-1.5 text-teal-900">
-                          {c.profile?.username}
-                        </span>
-                        {c.body}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        {new Date(c.created_at).toLocaleDateString(undefined, {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </p>
+                {comments.map((c) => {
+                  const isCommentOwner = c.user_id === currentUserId;
+                  const isEditing = editingCommentId === c.id;
+                  return (
+                    <div key={c.id} className="flex gap-2.5">
+                      <Avatar
+                        name={c.profile?.username ?? '?'}
+                        color={c.profile?.avatar_color ?? 'from-teal-600 to-teal-800'}
+                        size="sm"
+                      />
+                      <div className="flex-1 min-w-0">
+                        {isEditing ? (
+                          <div className="flex flex-col gap-1.5">
+                            <input
+                              type="text"
+                              value={editingBody}
+                              onChange={(e) => setEditingBody(e.target.value)}
+                              maxLength={300}
+                              autoFocus
+                              className="w-full rounded-lg bg-slate-100 px-3 py-1.5 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-teal-200 transition"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleSaveEditComment(c.id)}
+                                disabled={!editingBody.trim() || savingEdit}
+                                className="flex items-center gap-1 rounded-md bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 transition disabled:opacity-50"
+                              >
+                                {savingEdit && <Loader2 className="w-3 h-3 animate-spin" />}
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelEditComment}
+                                disabled={savingEdit}
+                                className="rounded-md bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-300 transition disabled:opacity-50"
+                              >
+                                {t('cancel')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-start gap-2">
+                              <p className="text-sm leading-relaxed flex-1 min-w-0 break-words">
+                                <span className="font-semibold mr-1.5 text-teal-900">
+                                  {c.profile?.username}
+                                </span>
+                                {c.body}
+                              </p>
+                              {isCommentOwner && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditComment(c)}
+                                  aria-label="Edit comment"
+                                  className="p-1 rounded-full text-slate-400 hover:text-teal-700 hover:bg-slate-100 transition shrink-0"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              {new Date(c.created_at).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
