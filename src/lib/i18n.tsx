@@ -453,4 +453,123 @@ const STRINGS = {
     whyReporting: 'आप यह क्यों रिपोर्ट कर रहे हैं?',
     extraInfo: 'और कुछ बताना चाहेंगे? (वैकल्पिक)',
     sendReport: 'रिपोर्ट भेजें',
-    reportsAnonymous:
+    reportsAnonymous: 'रिपोर्ट गुमनाम होती हैं और मॉडरेटर द्वारा समीक्षित होती हैं।',
+    logIn: 'लॉग इन',
+    signUp: 'साइन अप',
+    createAccount: 'खाता बनाएँ',
+    email: 'ईमेल',
+    password: 'पासवर्ड',
+    username: 'यूज़रनेम',
+    fullName: 'पूरा नाम',
+    haveAccount: 'क्या आपके पास खाता है?',
+    noAccount: 'क्या खाता नहीं है?',
+    freeForever: 'स्नैपमंच — समुदायों के लिए हमेशा मुफ़्त',
+    savedTab: 'सेव किए',
+    noSavedPosts: 'अभी कोई सेव पोस्ट नहीं',
+    noSavedPostsHint: 'किसी पोस्ट पर बुकमार्क दबाएँ — वह यहाँ दिखेगी।',
+    digitalId: 'डिजिटल आईडी',
+    idCard: 'डिजिटल आईडी कार्ड',
+    copyId: 'आईडी कॉपी करें',
+    darkMode: 'डार्क मोड',
+    darkModeHint: 'रात में आँखों के लिए आरामदायक।',
+    blockUser: 'उपयोगकर्ता ब्लॉक करें',
+    unblockUser: 'अनब्लॉक करें',
+    muteUser: 'म्यूट',
+    unmuteUser: 'अनम्यूट',
+    blockedToast: 'उपयोगकर्ता ब्लॉक हुआ — उनकी पोस्ट अब नहीं दिखेंगी',
+    unblockedToast: 'उपयोगकर्ता अनब्लॉक हुआ',
+    mutedToast: 'उपयोगकर्ता म्यूट हुआ',
+    unmutedToast: 'उपयोगकर्ता अनम्यूट हुआ',
+    installApp: 'स्नैपमंच ऐप इंस्टॉल करें',
+    installHintIos: 'आईफ़ोन पर: Share दबाएँ, फिर "Add to Home Screen" चुनें।',
+    savedOk: 'प्रोफ़ाइल में सेव हुआ',
+    unSavedOk: 'सेव से हटाया गया',
+    linkCopied: 'लिंक कॉपी हुआ',
+    socialLinks: 'सोशल लिंक',
+    coverPhoto: 'कवर फोटो',
+    profilePhoto: 'प्रोफ़ाइल फोटो',
+    joinRequests: 'जुड़ने के अनुरोध',
+    managePanel: 'प्रबंधन पैनल',
+    whatsappInvite: 'व्हाट्सऐप इनवाइट',
+    roleOwner: 'मालिक / एडमिन',
+    requestsPending: 'लंबित अनुरोध',
+  },
+} as const;
+
+export type TranslationKey = keyof typeof STRINGS.en;
+
+const CONTEXT_KEY = 'snapmanch-lang';
+
+function getInitialLang(): Lang {
+  try {
+    const saved = localStorage.getItem(CONTEXT_KEY);
+    if (saved && LANGUAGES.some((l) => l.code === saved)) return saved as Lang;
+  } catch {
+    // storage unavailable
+  }
+  return 'en';
+}
+
+interface I18nContextValue {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: (key: TranslationKey) => string;
+  speechLang: string;
+}
+
+const I18nContext = createContext<I18nContextValue>({
+  lang: 'en',
+  setLang: () => {},
+  t: (k) => STRINGS.en[k],
+  speechLang: 'en-IN',
+});
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(getInitialLang);
+
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    try {
+      localStorage.setItem(CONTEXT_KEY, l);
+    } catch {
+      // storage unavailable
+    }
+  };
+
+  const t = (key: TranslationKey) => {
+    const dict = STRINGS[lang as keyof typeof STRINGS] ?? STRINGS.en;
+    return (dict as Record<TranslationKey, string>)[key] ?? STRINGS.en[key];
+  };
+
+  return (
+    <I18nContext.Provider value={{ lang, setLang, t, speechLang: speechLocale(lang) }}>
+      {children}
+    </I18nContext.Provider>
+  );
+}
+
+export function useI18n() {
+  return useContext(I18nContext);
+}
+
+export const MOODS = ['celebration', 'daily', 'inspiration', 'local', 'travel'] as const;
+export type Mood = (typeof MOODS)[number];
+
+const MOOD_LABELS: Record<'en' | 'hi', Record<Mood, string>> = {
+  en: {
+    celebration: STRINGS.en.moodCelebration,
+    daily: STRINGS.en.moodDaily,
+    inspiration: STRINGS.en.moodInspiration,
+    local: STRINGS.en.moodLocal,
+    travel: STRINGS.en.moodTravel,
+  },
+  hi: {
+    celebration: STRINGS.hi.moodCelebration,
+    daily: STRINGS.hi.moodDaily,
+    inspiration: STRINGS.hi.moodInspiration,
+    local: STRINGS.hi.moodLocal,
+    travel: STRINGS.hi.moodTravel,
+  },
+};
+
+export
