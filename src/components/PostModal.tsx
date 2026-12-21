@@ -6,14 +6,6 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useI18n } from '@/lib/i18n';
 import { useBlockedUsers } from '@/lib/ids';
-import {
-  togglePostLike,
-  fetchPostComments,
-  addCommentOrReply,
-  buildCommentTree,
-  repostPost,
-  type CommentNode,
-} from '@/lib/activity';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
 import CommentThread from '@/components/CommentThread';
@@ -30,22 +22,51 @@ interface PostModalProps {
   onToast?: (msg: string) => void;
 }
 
-type CommentProfile = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_color' | 'avatar_url'>;
+type CommentProfile = Pick<
+  Profile,
+  'id' | 'username' | 'display_name' | 'avatar_color' | 'avatar_url'
+>;
 
-type EnrichedCommentNode = CommentNode & {
+interface CommentRowBase {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  parent_id?: string | null;
+  created_at: string;
+}
+
+export interface CommentNode extends CommentRowBase {
+  parent_id: string | null;
+  replies: CommentNode[];
   profiles?: CommentProfile | null;
-  replies: EnrichedCommentNode[];
-};
+}
 
-function enrichTree(
-  nodes: CommentNode[],
+function buildCommentTree(
+  rows: CommentRowBase[],
   pmap: Map<string, CommentProfile>
-): EnrichedCommentNode[] {
-  return nodes.map((n) => ({
-    ...n,
-    profiles: pmap.get(n.user_id) ?? null,
-    replies: enrichTree(n.replies, pmap),
-  }));
+): CommentNode[] {
+  const map = new Map<string, CommentNode>();
+  const roots: CommentNode[] = [];
+
+  for (const r of rows) {
+    map.set(r.id, {
+      ...r,
+      parent_id: r.parent_id ?? null,
+      replies: [],
+      profiles: pmap.get(r.user_id) ?? null,
+    });
+  }
+
+  for (const node of map.values()) {
+    if (node.parent_id && map.has(node.parent_id)) {
+      map.get(node.parent_id)!.replies.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  return roots;
 }
 
 export default function PostModal({
@@ -69,7 +90,7 @@ export default function PostModal({
   const [liking, setLiking] = useState(false);
   const [repostCount, setRepostCount] = useState(post.repost_count ?? 0);
   const [reposting, setReposting] = useState(false);
-  const [comments, setComments] = useState<EnrichedCommentNode[]>([]);
+  const [comments, setComments] = useState<CommentNode[]>([]);
   const [totalCommentCount, setTotalCommentCount] = useState(
     post.comments?.[0]?.count ?? 0
   );
@@ -84,22 +105,33 @@ export default function PostModal({
 
   const loadComments = useCallback(async () => {
     try {
-      const rows = await fetchPostComments(post.id);
-      setTotalCommentCount(rows.length);
-      if (!rows.length) {
+      const { data: rows, error } = await supabase
+        .from('comments')
+        .select('id, post_id, user_id, body, parent_id, created_at')
+        .eq('post_id', post.id)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+
+      const safeRows = (rows ?? []) as CommentRowBase[];
+      setTotalCommentCount(safeRows.length);
+
+      if (!safeRows.length) {
         setComments([]);
         return;
       }
-      const uids = [...new Set(rows.map((r) => r.user_id))];
+
+      const uids = [...new Set(safeRows.map((r) => r.user_id))];
       const { data: profs } = await supabase
         .from('profiles')
         .select('id, username, display_name, avatar_color, avatar_url')
         .in('id', uids);
+
       const pmap = new Map<string, CommentProfile>(
         (profs ?? []).map((p) => [p.id, p as CommentProfile])
       );
-      const tree = buildCommentTree(rows);
-      setComments(enrichTree(tree, pmap));
+
+      setComments(buildCommentTree(safeRows, pmap));
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load comments');
     }
@@ -115,14 +147,29 @@ export default function PostModal({
       notify('Please sign in to like posts');
       return;
     }
+
     const prevLiked = liked;
     const prevCount = likeCount;
     setLiking(true);
     setLiked(!prevLiked);
     setLikeCount(prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1);
+
     try {
-      const nextLiked = await togglePostLike(post.id, currentUserId, prevLiked);
-      setLiked(nextLiked);
+      if (prevLiked) {
+        const { error } = await supabase
+          .from('post_likes')
+          .delete()
+          .eq('post_id', post.id)
+          .eq('user_id', currentUserId);
+        if (error) throw error;
+        setLiked(false);
+      } else {
+        const { error } = await supabase
+          .from('post_likes')
+          .insert({ post_id: post.id, user_id: currentUserId });
+        if (error) throw error;
+        setLiked(true);
+      }
     } catch (err) {
       setLiked(prevLiked);
       setLikeCount(prevCount);
@@ -138,14 +185,20 @@ export default function PostModal({
       notify('Please sign in to repost');
       return;
     }
+
     setReposting(true);
     const sourceId = post.repost_of || post.id;
+
     try {
-      await repostPost({
-        originalPostId: sourceId,
-        userId: currentUserId,
+      const { error } = await supabase.from('posts').insert({
+        user_id: currentUserId,
+        repost_of: sourceId,
         caption: post.caption ?? '',
+        image_url: post.image_url ?? null,
+        visibility: post.visibility ?? 'public',
       });
+      if (error) throw error;
+
       setRepostCount((c) => c + 1);
       onReposted?.();
       notify('Reposted to your profile');
@@ -163,16 +216,20 @@ export default function PostModal({
       notify('Please sign in to comment');
       return;
     }
+
     const content = text.trim();
     if (!content) return;
+
     setSending(true);
     try {
-      await addCommentOrReply({
-        postId: post.id,
-        userId: currentUserId,
+      const { error } = await supabase.from('comments').insert({
+        post_id: post.id,
+        user_id: currentUserId,
         body: content,
-        parentId: null,
+        parent_id: null,
       });
+      if (error) throw error;
+
       setText('');
       await loadComments();
       notify('Comment added');
