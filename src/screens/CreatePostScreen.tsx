@@ -25,8 +25,30 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/lib/i18n';
 import { useMyFamilyGroups } from '@/lib/groups';
 import { getEventByCode, compressImage, type EventAlbum } from '@/lib/events';
-import { MOOD_OPTIONS } from '@/lib/moods';
 import type { Sanstha } from '@/lib/types';
+
+const MOOD_OPTIONS = [
+  'Celebration', 'Daily Life', 'Inspiration', 'Local Update', 'Travel',
+  'Happy', 'Grateful', 'Blessed', 'Excited', 'Peaceful', 'Calm', 'Hopeful',
+  'Motivated', 'Focused', 'Proud', 'Confident', 'Energetic', 'Playful',
+  'Romantic', 'Nostalgic', 'Reflective', 'Cozy', 'Refreshing', 'Mindful',
+  'Spiritual', 'Devotional', 'Festive', 'Joyful', 'Cheerful', 'Relieved',
+  'Amused', 'Curious', 'Creative', 'Artistic', 'Adventurous', 'Bold',
+  'Determined', 'Humble', 'Empathetic', 'Supportive', 'Friendly', 'Social',
+  'Family Time', 'Quality Time', 'Weekend Vibe', 'Morning Fresh', 'Late Night',
+  'Rainy Day', 'Sunny Day', 'Winter Glow', 'Summer Heat', 'Monsoon Magic',
+  'Foodie', 'Tea & Talks', 'Coffee Break', 'Street Food', 'Home Cooked',
+  'Fitness', 'Workout', 'Yoga', 'Walk & Talk', 'Recovery', 'Wellness',
+  'Work Mode', 'Hustle', 'Milestone', 'Launch Day', 'Learning', 'Study',
+  'Bookworm', 'Movie Night', 'Music Vibe', 'Retro', 'Desi Swag', 'Haryanvi Pride',
+  'Filmy', 'Dramatic', 'Poetic', 'Sarcastic', 'Witty', 'Chill', 'Lowkey',
+  'Minimal', 'Aesthetic', 'Golden Hour', 'Throwback', 'Memory', 'First Time',
+  'Good News', 'Big Win', 'Lesson Learned', 'Growth', 'Reset', 'Fresh Start',
+  'Bored', 'Tired', 'Sleepy', 'Moody', 'Melancholic', 'Bittersweet',
+  'Heartfelt', 'Missing Home', 'On The Road', 'Sightseeing', 'Nature Lover',
+  'Market Run', 'Shop Talk', 'Business Note', 'Community Care', 'Helping Hand',
+  'Shoutout', 'Opinion', 'Question', 'Poll Vibe', 'Announcement', 'Reminder',
+] as const;
 
 type Audience = 'public' | 'community' | 'family';
 
