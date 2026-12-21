@@ -194,3 +194,37 @@ html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-200:hover {
   background-color: #24304a !important;
 }
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.snapmanch-shell,
+.snapmanch-feed,
+.snapmanch-card {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.snapmanch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.snapmanch-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.snapmanch-profile-stats {
+  overflow: visible;
+  padding-top: 0.25rem;
+}
