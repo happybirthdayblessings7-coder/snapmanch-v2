@@ -13,10 +13,12 @@
 }
 
 @layer utilities {
-  .scrollbar-hide::-webkit-scrollbar {
+  .scrollbar-hide::-webkit-scrollbar,
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .scrollbar-hide {
+  .scrollbar-hide,
+  .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
@@ -74,24 +76,26 @@
     transform: scale(1.05);
   }
 }
+
 /* Mobile Responsive Fix (0-token) */
-html, body, #root {
-  max-width: 100vw;
+html,
+body,
+#root {
+  max-width: 100%;
   overflow-x: hidden;
 }
 
 @media (max-width: 640px) {
-  .grid {
+  .grid:not(.grid-cols-3) {
     grid-template-columns: 1fr !important;
   }
-  .flex {
-    flex-wrap: wrap;
-  }
-  img, video {
+  img,
+  video {
     max-width: 100% !important;
     height: auto !important;
   }
 }
+
 /* Buzurg Mode (elder-friendly): larger text, bigger touch targets */
 html.buzurg {
   font-size: 20px;
@@ -193,12 +197,6 @@ html.dark .hover\:bg-slate-100:hover,
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-200:hover {
   background-color: #24304a !important;
-}
-html,
-body,
-#root {
-  max-width: 100%;
-  overflow-x: hidden;
 }
 
 .snapmanch-shell,
