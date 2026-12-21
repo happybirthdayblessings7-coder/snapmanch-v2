@@ -39,6 +39,9 @@ type ProfileExtended = ProfileType & {
   dm_community_enabled?: boolean;
 };
 
+const POST_SELECT_FIELDS =
+  'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)';
+
 export default function ProfileScreen({
   viewingUserId,
   onToast,
@@ -115,9 +118,7 @@ export default function ProfileScreen({
       supabase.from('profiles').select('*').eq('id', targetId).maybeSingle(),
       supabase
         .from('posts')
-        .select(
-          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)'
-        )
+        .select(POST_SELECT_FIELDS)
         .eq('user_id', targetId)
         .order('created_at', { ascending: false }),
       supabase
@@ -258,14 +259,24 @@ export default function ProfileScreen({
         setSavedPosts([]);
         return;
       }
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('posts')
-        .select(
-          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)'
-        )
+        .select(POST_SELECT_FIELDS)
         .in('id', [...ids])
         .limit(100);
-      if (!cancelled && data) setSavedPosts(await attachPostRelations(data as unknown as PostRow[]));
+      if (error) {
+        console.error('Saved posts fetch error:', error);
+        if (!cancelled) setSavedPosts([]);
+        return;
+      }
+      if (!cancelled && data) {
+        try {
+          setSavedPosts(await attachPostRelations(data as unknown as PostRow[]));
+        } catch (err) {
+          console.error('Saved post relations error:', err);
+          setSavedPosts(data as unknown as Post[]);
+        }
+      }
     })();
     return () => {
       cancelled = true;
