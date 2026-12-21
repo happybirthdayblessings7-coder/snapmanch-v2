@@ -36,19 +36,19 @@ interface MoodOption {
 const TOP_15_MOODS: MoodOption[] = [
   { value: 'manch_samvad', emoji: '🎙️', label: 'Manch Samvad' },
   { value: 'dil_ki_manch', emoji: '💛', label: 'Dil Ki Manch' },
-  { value: 'desi_manch', emoji: '🪷', label: 'Desi Manch' },
+  { value: 'apna_manch', emoji: '✨', label: 'Apna Manch' },
   { value: 'lok_manch', emoji: '🏛️', label: 'Lok Manch' },
   { value: 'parivar_manch', emoji: '🏡', label: 'Parivar Manch' },
   { value: 'celebration', emoji: '🎉', label: 'Celebration' },
   { value: 'daily', emoji: '☀️', label: 'Daily Life' },
-  { value: 'inspiration', emoji: '✨', label: 'Inspiration' },
+  { value: 'inspiration', emoji: '🌟', label: 'Inspiration' },
   { value: 'local', emoji: '📍', label: 'Local Update' },
   { value: 'travel', emoji: '🧳', label: 'Travel' },
   { value: 'seva_manch', emoji: '🤝', label: 'Seva Manch' },
   { value: 'kala_manch', emoji: '🎭', label: 'Kala Manch' },
   { value: 'vichar_manch', emoji: '💡', label: 'Vichar Manch' },
   { value: 'utsav_manch', emoji: '🎊', label: 'Utsav Manch' },
-  { value: 'haryana_manch', emoji: '🌾', label: 'Haryana Manch' },
+  { value: 'naya_manch', emoji: '🚀', label: 'Naya Manch' },
 ];
 
 const EXTRA_MOODS: MoodOption[] = [
@@ -119,7 +119,6 @@ const EXTRA_MOODS: MoodOption[] = [
   { value: 'Movie Night', emoji: '🍿', label: 'Movie Night' },
   { value: 'Music Vibe', emoji: '🎵', label: 'Music Vibe' },
   { value: 'Retro', emoji: '📼', label: 'Retro' },
-  { value: 'Desi Swag', emoji: '😎', label: 'Desi Swag' },
   { value: 'Filmy', emoji: '🎞️', label: 'Filmy' },
   { value: 'Dramatic', emoji: '🎪', label: 'Dramatic' },
   { value: 'Poetic', emoji: '🖋️', label: 'Poetic' },
@@ -641,7 +640,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             </div>
 
             <div
-              className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
+              className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5 snapmanch-moods-scroll"
               style={{ scrollbarGutter: 'stable' }}
             >
               {filteredMoods.length === 0 ? (
