@@ -80,7 +80,7 @@ export default function HomeFeed({
     let q = supabase
       .from('posts')
       .select(
-        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code,
+        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count,
          post_likes(user_id),
          comments(count)`
       )
@@ -140,7 +140,7 @@ export default function HomeFeed({
   const fetchComments = useCallback(async (postId: string) => {
     const { data } = await supabase
       .from('comments')
-      .select('id, post_id, user_id, body, created_at')
+      .select('id, post_id, user_id, body, parent_id, created_at')
       .eq('post_id', postId)
       .order('created_at', { ascending: true });
     if (data) {
@@ -187,7 +187,7 @@ export default function HomeFeed({
       const { data, error } = await supabase
         .from('comments')
         .insert({ post_id: postId, body })
-        .select('id, post_id, user_id, body, created_at')
+        .select('id, post_id, user_id, body, parent_id, created_at')
         .single();
       if (!error && data) {
         const [withProfile] = (await attachCommentProfiles([
