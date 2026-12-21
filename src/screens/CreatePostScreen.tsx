@@ -34,26 +34,32 @@ interface MoodOption {
 }
 
 const TOP_15_MOODS: MoodOption[] = [
-  { value: 'Celebration', emoji: '🎉', label: 'Celebration' },
-  { value: 'Daily Life', emoji: '☀️', label: 'Daily Life' },
-  { value: 'Inspiration', emoji: '✨', label: 'Inspiration' },
-  { value: 'Local Update', emoji: '📍', label: 'Local Update' },
-  { value: 'Travel', emoji: '🧳', label: 'Travel' },
+  { value: 'manch_samvad', emoji: '🎙️', label: 'Manch Samvad' },
+  { value: 'dil_ki_manch', emoji: '💛', label: 'Dil Ki Manch' },
+  { value: 'desi_manch', emoji: '🪷', label: 'Desi Manch' },
+  { value: 'lok_manch', emoji: '🏛️', label: 'Lok Manch' },
+  { value: 'parivar_manch', emoji: '🏡', label: 'Parivar Manch' },
+  { value: 'celebration', emoji: '🎉', label: 'Celebration' },
+  { value: 'daily', emoji: '☀️', label: 'Daily Life' },
+  { value: 'inspiration', emoji: '✨', label: 'Inspiration' },
+  { value: 'local', emoji: '📍', label: 'Local Update' },
+  { value: 'travel', emoji: '🧳', label: 'Travel' },
+  { value: 'seva_manch', emoji: '🤝', label: 'Seva Manch' },
+  { value: 'kala_manch', emoji: '🎭', label: 'Kala Manch' },
+  { value: 'vichar_manch', emoji: '💡', label: 'Vichar Manch' },
+  { value: 'utsav_manch', emoji: '🎊', label: 'Utsav Manch' },
+  { value: 'haryana_manch', emoji: '🌾', label: 'Haryana Manch' },
+];
+
+const EXTRA_MOODS: MoodOption[] = [
   { value: 'Happy', emoji: '😊', label: 'Happy' },
   { value: 'Grateful', emoji: '🙏', label: 'Grateful' },
   { value: 'Blessed', emoji: '🌟', label: 'Blessed' },
   { value: 'Excited', emoji: '🤩', label: 'Excited' },
   { value: 'Peaceful', emoji: '🕊️', label: 'Peaceful' },
-  { value: 'Motivated', emoji: '🔥', label: 'Motivated' },
-  { value: 'Family Time', emoji: '🏡', label: 'Family Time' },
-  { value: 'Foodie', emoji: '🍲', label: 'Foodie' },
-  { value: 'Desi Swag', emoji: '😎', label: 'Desi Swag' },
-  { value: 'Haryanvi Pride', emoji: '🇮🇳', label: 'Haryanvi Pride' },
-];
-
-const EXTRA_MOODS: MoodOption[] = [
   { value: 'Calm', emoji: '🌿', label: 'Calm' },
   { value: 'Hopeful', emoji: '🌅', label: 'Hopeful' },
+  { value: 'Motivated', emoji: '🔥', label: 'Motivated' },
   { value: 'Focused', emoji: '🎯', label: 'Focused' },
   { value: 'Proud', emoji: '🏅', label: 'Proud' },
   { value: 'Confident', emoji: '🦁', label: 'Confident' },
@@ -67,7 +73,7 @@ const EXTRA_MOODS: MoodOption[] = [
   { value: 'Mindful', emoji: '🧘', label: 'Mindful' },
   { value: 'Spiritual', emoji: '🕉️', label: 'Spiritual' },
   { value: 'Devotional', emoji: '🪔', label: 'Devotional' },
-  { value: 'Festive', emoji: '🎊', label: 'Festive' },
+  { value: 'Festive', emoji: '🎈', label: 'Festive' },
   { value: 'Joyful', emoji: '😄', label: 'Joyful' },
   { value: 'Cheerful', emoji: '🥳', label: 'Cheerful' },
   { value: 'Relieved', emoji: '😌', label: 'Relieved' },
@@ -79,12 +85,12 @@ const EXTRA_MOODS: MoodOption[] = [
   { value: 'Bold', emoji: '💥', label: 'Bold' },
   { value: 'Determined', emoji: '🏔️', label: 'Determined' },
   { value: 'Humble', emoji: '🌱', label: 'Humble' },
-  { value: 'Empathetic', emoji: '🤝', label: 'Empathetic' },
-  { value: 'Supportive', emoji: '🫶', label: 'Supportive' },
+  { value: 'Empathetic', emoji: '🫶', label: 'Empathetic' },
+  { value: 'Supportive', emoji: '🫂', label: 'Supportive' },
   { value: 'Friendly', emoji: '🤗', label: 'Friendly' },
   { value: 'Social', emoji: '👥', label: 'Social' },
   { value: 'Quality Time', emoji: '⏳', label: 'Quality Time' },
-  { value: 'Weekend Vibe', emoji: '🎈', label: 'Weekend Vibe' },
+  { value: 'Weekend Vibe', emoji: '🪩', label: 'Weekend Vibe' },
   { value: 'Morning Fresh', emoji: '🌄', label: 'Morning Fresh' },
   { value: 'Late Night', emoji: '🌙', label: 'Late Night' },
   { value: 'Rainy Day', emoji: '🌧️', label: 'Rainy Day' },
@@ -92,6 +98,7 @@ const EXTRA_MOODS: MoodOption[] = [
   { value: 'Winter Glow', emoji: '🧣', label: 'Winter Glow' },
   { value: 'Summer Heat', emoji: '🥵', label: 'Summer Heat' },
   { value: 'Monsoon Magic', emoji: '⛈️', label: 'Monsoon Magic' },
+  { value: 'Foodie', emoji: '🍲', label: 'Foodie' },
   { value: 'Tea & Talks', emoji: '🫖', label: 'Tea & Talks' },
   { value: 'Coffee Break', emoji: '☕', label: 'Coffee Break' },
   { value: 'Street Food', emoji: '🌮', label: 'Street Food' },
@@ -112,7 +119,8 @@ const EXTRA_MOODS: MoodOption[] = [
   { value: 'Movie Night', emoji: '🍿', label: 'Movie Night' },
   { value: 'Music Vibe', emoji: '🎵', label: 'Music Vibe' },
   { value: 'Retro', emoji: '📼', label: 'Retro' },
-  { value: 'Filmy', emoji: '🎭', label: 'Filmy' },
+  { value: 'Desi Swag', emoji: '😎', label: 'Desi Swag' },
+  { value: 'Filmy', emoji: '🎞️', label: 'Filmy' },
   { value: 'Dramatic', emoji: '🎪', label: 'Dramatic' },
   { value: 'Poetic', emoji: '🖋️', label: 'Poetic' },
   { value: 'Sarcastic', emoji: '😏', label: 'Sarcastic' },
@@ -201,6 +209,14 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     if (code) getEventByCode(code).then(setEvent);
   }, []);
 
+  const moodLabels: Record<string, string> = {
+    celebration: t('moodCelebration'),
+    daily: t('moodDaily'),
+    inspiration: t('moodInspiration'),
+    local: t('moodLocal'),
+    travel: t('moodTravel'),
+  };
+
   const selectedMoodObj = useMemo(
     () => MOOD_OPTIONS.find((m) => m.value === mood) ?? null,
     [mood]
@@ -210,7 +226,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     const q = moodSearch.trim().toLowerCase();
     const base = q
       ? MOOD_OPTIONS.filter(
-          (m) => m.label.toLowerCase().includes(q) || m.emoji.toLowerCase().includes(q)
+          (m) =>
+            m.label.toLowerCase().includes(q) ||
+            m.value.toLowerCase().includes(q) ||
+            m.emoji.toLowerCase().includes(q)
         )
       : MOOD_OPTIONS;
     if (showAllMoods || q) return base;
@@ -220,6 +239,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     }
     return topSlice;
   }, [moodSearch, showAllMoods, selectedMoodObj]);
+
+  function getMoodDisplayLabel(item: MoodOption) {
+    return moodLabels[item.value] || item.label;
+  }
 
   function switchTab(next: TabKey) {
     setTab(next);
@@ -576,11 +599,14 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             )}
           </div>
 
-          {/* Mood / Vibe (Top 15 + 116 options with emoji, search & vertical scroll) */}
+          {/* Mood / Vibe */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="mood-search" className="text-sm font-semibold text-teal-900">
-                Mood / Vibe{selectedMoodObj ? ` · ${selectedMoodObj.emoji} ${selectedMoodObj.label}` : ''}
+                Mood / Vibe
+                {selectedMoodObj
+                  ? ` · ${selectedMoodObj.emoji} ${getMoodDisplayLabel(selectedMoodObj)}`
+                  : ''}
               </label>
               <div className="flex items-center gap-2">
                 {mood && (
@@ -597,7 +623,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   onClick={() => setShowAllMoods((v) => !v)}
                   className="text-xs font-semibold text-teal-700 hover:underline"
                 >
-                  {showAllMoods ? 'Top 15' : `All (${MOOD_OPTIONS.length})`}
+                  {showAllMoods ? 'Top 15' : 'More moods'}
                 </button>
               </div>
             </div>
@@ -614,7 +640,10 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
+            <div
+              className="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
+              style={{ scrollbarGutter: 'stable' }}
+            >
               {filteredMoods.length === 0 ? (
                 <p className="text-xs text-slate-400 py-1 px-1">No matching mood found.</p>
               ) : (
@@ -632,17 +661,12 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                       }`}
                     >
                       <span>{item.emoji}</span>
-                      <span>{item.label}</span>
+                      <span>{getMoodDisplayLabel(item)}</span>
                     </button>
                   );
                 })
               )}
             </div>
-            <p className="text-[11px] text-slate-400">
-              {showAllMoods || moodSearch.trim()
-                ? `Showing ${filteredMoods.length} moods — scroll inside box to view all.`
-                : 'Showing Top 15 moods. Tap All (116) to browse every mood.'}
-            </p>
           </div>
 
           {/* Location tag (custom text input) */}
@@ -809,104 +833,4 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   ))}
                 </div>
                 <p className="text-[11px] text-amber-700 mt-1.5 flex items-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  {t('unlockHint')}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Schedule post */}
-          <div
-            className={`rounded-2xl border p-4 ${
-              scheduleOn ? 'border-teal-300 bg-teal-50/60' : 'border-slate-200 bg-white'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setScheduleOn((v) => !v)}
-              className="flex items-center justify-between w-full text-left"
-            >
-              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <Clock className={`w-4 h-4 ${scheduleOn ? 'text-teal-700' : 'text-slate-400'}`} />
-                {t('schedulePost')}
-              </span>
-              <span
-                className={`relative inline-block h-5 w-9 rounded-full transition ${
-                  scheduleOn ? 'bg-teal-600' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                    scheduleOn ? 'left-[18px]' : 'left-0.5'
-                  }`}
-                />
-              </span>
-            </button>
-            {scheduleOn && (
-              <div className="mt-3">
-                <input
-                  type="datetime-local"
-                  value={scheduleAt}
-                  min={localNow}
-                  onChange={(e) => setScheduleAt(e.target.value)}
-                  className="w-full rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition"
-                />
-                <p className="text-[11px] text-teal-700 mt-1.5 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {t('scheduleHint')}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Official notice toggle (community admins/moderators) */}
-          {audience === 'community' && sansthaId && isSansthaAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsNotice((v) => !v)}
-              className={`w-full flex items-center justify-between rounded-2xl border p-4 transition ${
-                isNotice ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
-              }`}
-            >
-              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                <Megaphone
-                  className={`w-4 h-4 ${isNotice ? 'text-amber-600' : 'text-slate-400'}`}
-                />
-                {t('pinNotice')}
-              </span>
-              <span
-                className={`relative inline-block h-5 w-9 rounded-full transition ${
-                  isNotice ? 'bg-amber-500' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                    isNotice ? 'left-[18px]' : 'left-0.5'
-                  }`}
-                />
-              </span>
-            </button>
-          )}
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handlePostNow}
-            disabled={!canPost}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-600/30 transition active:scale-[0.98] hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-          >
-            {busy && <Loader2 className="w-5 h-5 animate-spin" />}
-            {busy ? t('posting') : t('postNow')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+                  <Lock className="w-
