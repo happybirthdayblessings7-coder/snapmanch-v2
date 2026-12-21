@@ -833,4 +833,104 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   ))}
                 </div>
                 <p className="text-[11px] text-amber-700 mt-1.5 flex items-center gap-1">
-                  <Lock className="w-
+                  <Lock className="w-3 h-3" />
+                  {t('unlockHint')}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Schedule post */}
+          <div
+            className={`rounded-2xl border p-4 ${
+              scheduleOn ? 'border-teal-300 bg-teal-50/60' : 'border-slate-200 bg-white'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setScheduleOn((v) => !v)}
+              className="flex items-center justify-between w-full text-left"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <Clock className={`w-4 h-4 ${scheduleOn ? 'text-teal-700' : 'text-slate-400'}`} />
+                {t('schedulePost')}
+              </span>
+              <span
+                className={`relative inline-block h-5 w-9 rounded-full transition ${
+                  scheduleOn ? 'bg-teal-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                    scheduleOn ? 'left-[18px]' : 'left-0.5'
+                  }`}
+                />
+              </span>
+            </button>
+            {scheduleOn && (
+              <div className="mt-3">
+                <input
+                  type="datetime-local"
+                  value={scheduleAt}
+                  min={localNow}
+                  onChange={(e) => setScheduleAt(e.target.value)}
+                  className="w-full rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm text-teal-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition"
+                />
+                <p className="text-[11px] text-teal-700 mt-1.5 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  {t('scheduleHint')}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Official notice toggle (community admins/moderators) */}
+          {audience === 'community' && sansthaId && isSansthaAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsNotice((v) => !v)}
+              className={`w-full flex items-center justify-between rounded-2xl border p-4 transition ${
+                isNotice ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
+              }`}
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <Megaphone
+                  className={`w-4 h-4 ${isNotice ? 'text-amber-600' : 'text-slate-400'}`}
+                />
+                {t('pinNotice')}
+              </span>
+              <span
+                className={`relative inline-block h-5 w-9 rounded-full transition ${
+                  isNotice ? 'bg-amber-500' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                    isNotice ? 'left-[18px]' : 'left-0.5'
+                  }`}
+                />
+              </span>
+            </button>
+          )}
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handlePostNow}
+            disabled={!canPost}
+            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-600/30 transition active:scale-[0.98] hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" />}
+            {busy ? t('posting') : t('postNow')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
