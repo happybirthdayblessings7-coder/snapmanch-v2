@@ -27,28 +27,135 @@ import { useMyFamilyGroups } from '@/lib/groups';
 import { getEventByCode, compressImage, type EventAlbum } from '@/lib/events';
 import type { Sanstha } from '@/lib/types';
 
-const MOOD_OPTIONS = [
-  'Celebration', 'Daily Life', 'Inspiration', 'Local Update', 'Travel',
-  'Happy', 'Grateful', 'Blessed', 'Excited', 'Peaceful', 'Calm', 'Hopeful',
-  'Motivated', 'Focused', 'Proud', 'Confident', 'Energetic', 'Playful',
-  'Romantic', 'Nostalgic', 'Reflective', 'Cozy', 'Refreshing', 'Mindful',
-  'Spiritual', 'Devotional', 'Festive', 'Joyful', 'Cheerful', 'Relieved',
-  'Amused', 'Curious', 'Creative', 'Artistic', 'Adventurous', 'Bold',
-  'Determined', 'Humble', 'Empathetic', 'Supportive', 'Friendly', 'Social',
-  'Family Time', 'Quality Time', 'Weekend Vibe', 'Morning Fresh', 'Late Night',
-  'Rainy Day', 'Sunny Day', 'Winter Glow', 'Summer Heat', 'Monsoon Magic',
-  'Foodie', 'Tea & Talks', 'Coffee Break', 'Street Food', 'Home Cooked',
-  'Fitness', 'Workout', 'Yoga', 'Walk & Talk', 'Recovery', 'Wellness',
-  'Work Mode', 'Hustle', 'Milestone', 'Launch Day', 'Learning', 'Study',
-  'Bookworm', 'Movie Night', 'Music Vibe', 'Retro', 'Desi Swag', 'Haryanvi Pride',
-  'Filmy', 'Dramatic', 'Poetic', 'Sarcastic', 'Witty', 'Chill', 'Lowkey',
-  'Minimal', 'Aesthetic', 'Golden Hour', 'Throwback', 'Memory', 'First Time',
-  'Good News', 'Big Win', 'Lesson Learned', 'Growth', 'Reset', 'Fresh Start',
-  'Bored', 'Tired', 'Sleepy', 'Moody', 'Melancholic', 'Bittersweet',
-  'Heartfelt', 'Missing Home', 'On The Road', 'Sightseeing', 'Nature Lover',
-  'Market Run', 'Shop Talk', 'Business Note', 'Community Care', 'Helping Hand',
-  'Shoutout', 'Opinion', 'Question', 'Poll Vibe', 'Announcement', 'Reminder',
-] as const;
+interface MoodOption {
+  value: string;
+  emoji: string;
+  label: string;
+}
+
+const TOP_15_MOODS: MoodOption[] = [
+  { value: 'Celebration', emoji: '🎉', label: 'Celebration' },
+  { value: 'Daily Life', emoji: '☀️', label: 'Daily Life' },
+  { value: 'Inspiration', emoji: '✨', label: 'Inspiration' },
+  { value: 'Local Update', emoji: '📍', label: 'Local Update' },
+  { value: 'Travel', emoji: '🧳', label: 'Travel' },
+  { value: 'Happy', emoji: '😊', label: 'Happy' },
+  { value: 'Grateful', emoji: '🙏', label: 'Grateful' },
+  { value: 'Blessed', emoji: '🌟', label: 'Blessed' },
+  { value: 'Excited', emoji: '🤩', label: 'Excited' },
+  { value: 'Peaceful', emoji: '🕊️', label: 'Peaceful' },
+  { value: 'Motivated', emoji: '🔥', label: 'Motivated' },
+  { value: 'Family Time', emoji: '🏡', label: 'Family Time' },
+  { value: 'Foodie', emoji: '🍲', label: 'Foodie' },
+  { value: 'Desi Swag', emoji: '😎', label: 'Desi Swag' },
+  { value: 'Haryanvi Pride', emoji: '🫡', label: 'Haryanvi Pride' },
+];
+
+const EXTRA_MOODS: MoodOption[] = [
+  { value: 'Calm', emoji: '🌿', label: 'Calm' },
+  { value: 'Hopeful', emoji: '🌅', label: 'Hopeful' },
+  { value: 'Focused', emoji: '🎯', label: 'Focused' },
+  { value: 'Proud', emoji: '🏅', label: 'Proud' },
+  { value: 'Confident', emoji: '🦁', label: 'Confident' },
+  { value: 'Energetic', emoji: '⚡', label: 'Energetic' },
+  { value: 'Playful', emoji: '😜', label: 'Playful' },
+  { value: 'Romantic', emoji: '❤️', label: 'Romantic' },
+  { value: 'Nostalgic', emoji: '📻', label: 'Nostalgic' },
+  { value: 'Reflective', emoji: '🪞', label: 'Reflective' },
+  { value: 'Cozy', emoji: '🛋️', label: 'Cozy' },
+  { value: 'Refreshing', emoji: '💧', label: 'Refreshing' },
+  { value: 'Mindful', emoji: '🧘', label: 'Mindful' },
+  { value: 'Spiritual', emoji: '🕉️', label: 'Spiritual' },
+  { value: 'Devotional', emoji: '🪔', label: 'Devotional' },
+  { value: 'Festive', emoji: '🎊', label: 'Festive' },
+  { value: 'Joyful', emoji: '😄', label: 'Joyful' },
+  { value: 'Cheerful', emoji: '🥳', label: 'Cheerful' },
+  { value: 'Relieved', emoji: '😌', label: 'Relieved' },
+  { value: 'Amused', emoji: '🤭', label: 'Amused' },
+  { value: 'Curious', emoji: '🧐', label: 'Curious' },
+  { value: 'Creative', emoji: '🎨', label: 'Creative' },
+  { value: 'Artistic', emoji: '🖌️', label: 'Artistic' },
+  { value: 'Adventurous', emoji: '⛰️', label: 'Adventurous' },
+  { value: 'Bold', emoji: '💥', label: 'Bold' },
+  { value: 'Determined', emoji: '🏔️', label: 'Determined' },
+  { value: 'Humble', emoji: '🌱', label: 'Humble' },
+  { value: 'Empathetic', emoji: '🤝', label: 'Empathetic' },
+  { value: 'Supportive', emoji: '🫶', label: 'Supportive' },
+  { value: 'Friendly', emoji: '🤗', label: 'Friendly' },
+  { value: 'Social', emoji: '👥', label: 'Social' },
+  { value: 'Quality Time', emoji: '⏳', label: 'Quality Time' },
+  { value: 'Weekend Vibe', emoji: '🎈', label: 'Weekend Vibe' },
+  { value: 'Morning Fresh', emoji: '🌄', label: 'Morning Fresh' },
+  { value: 'Late Night', emoji: '🌙', label: 'Late Night' },
+  { value: 'Rainy Day', emoji: '🌧️', label: 'Rainy Day' },
+  { value: 'Sunny Day', emoji: '🌞', label: 'Sunny Day' },
+  { value: 'Winter Glow', emoji: '🧣', label: 'Winter Glow' },
+  { value: 'Summer Heat', emoji: '🥵', label: 'Summer Heat' },
+  { value: 'Monsoon Magic', emoji: '⛈️', label: 'Monsoon Magic' },
+  { value: 'Tea & Talks', emoji: '🫖', label: 'Tea & Talks' },
+  { value: 'Coffee Break', emoji: '☕', label: 'Coffee Break' },
+  { value: 'Street Food', emoji: '🌮', label: 'Street Food' },
+  { value: 'Home Cooked', emoji: '🥘', label: 'Home Cooked' },
+  { value: 'Fitness', emoji: '💪', label: 'Fitness' },
+  { value: 'Workout', emoji: '🏋️', label: 'Workout' },
+  { value: 'Yoga', emoji: '🧎', label: 'Yoga' },
+  { value: 'Walk & Talk', emoji: '🚶', label: 'Walk & Talk' },
+  { value: 'Recovery', emoji: '🩹', label: 'Recovery' },
+  { value: 'Wellness', emoji: '💚', label: 'Wellness' },
+  { value: 'Work Mode', emoji: '💻', label: 'Work Mode' },
+  { value: 'Hustle', emoji: '🚀', label: 'Hustle' },
+  { value: 'Milestone', emoji: '🏆', label: 'Milestone' },
+  { value: 'Launch Day', emoji: '🎬', label: 'Launch Day' },
+  { value: 'Learning', emoji: '📘', label: 'Learning' },
+  { value: 'Study', emoji: '✍️', label: 'Study' },
+  { value: 'Bookworm', emoji: '📚', label: 'Bookworm' },
+  { value: 'Movie Night', emoji: '🍿', label: 'Movie Night' },
+  { value: 'Music Vibe', emoji: '🎵', label: 'Music Vibe' },
+  { value: 'Retro', emoji: '📼', label: 'Retro' },
+  { value: 'Filmy', emoji: '🎭', label: 'Filmy' },
+  { value: 'Dramatic', emoji: '🎪', label: 'Dramatic' },
+  { value: 'Poetic', emoji: '🖋️', label: 'Poetic' },
+  { value: 'Sarcastic', emoji: '😏', label: 'Sarcastic' },
+  { value: 'Witty', emoji: '🦊', label: 'Witty' },
+  { value: 'Chill', emoji: '🧊', label: 'Chill' },
+  { value: 'Lowkey', emoji: '🤫', label: 'Lowkey' },
+  { value: 'Minimal', emoji: '⬜', label: 'Minimal' },
+  { value: 'Aesthetic', emoji: '🪻', label: 'Aesthetic' },
+  { value: 'Golden Hour', emoji: '🌇', label: 'Golden Hour' },
+  { value: 'Throwback', emoji: '⏪', label: 'Throwback' },
+  { value: 'Memory', emoji: '📸', label: 'Memory' },
+  { value: 'First Time', emoji: '🆕', label: 'First Time' },
+  { value: 'Good News', emoji: '📰', label: 'Good News' },
+  { value: 'Big Win', emoji: '🥇', label: 'Big Win' },
+  { value: 'Lesson Learned', emoji: '💡', label: 'Lesson Learned' },
+  { value: 'Growth', emoji: '📈', label: 'Growth' },
+  { value: 'Reset', emoji: '🔄', label: 'Reset' },
+  { value: 'Fresh Start', emoji: '🌸', label: 'Fresh Start' },
+  { value: 'Bored', emoji: '🥱', label: 'Bored' },
+  { value: 'Tired', emoji: '😮‍💨', label: 'Tired' },
+  { value: 'Sleepy', emoji: '😴', label: 'Sleepy' },
+  { value: 'Moody', emoji: '🌥️', label: 'Moody' },
+  { value: 'Melancholic', emoji: '🥀', label: 'Melancholic' },
+  { value: 'Bittersweet', emoji: '🥲', label: 'Bittersweet' },
+  { value: 'Heartfelt', emoji: '💌', label: 'Heartfelt' },
+  { value: 'Missing Home', emoji: '🏠', label: 'Missing Home' },
+  { value: 'On The Road', emoji: '🛣️', label: 'On The Road' },
+  { value: 'Sightseeing', emoji: '🔭', label: 'Sightseeing' },
+  { value: 'Nature Lover', emoji: '🌳', label: 'Nature Lover' },
+  { value: 'Market Run', emoji: '🛍️', label: 'Market Run' },
+  { value: 'Shop Talk', emoji: '🏪', label: 'Shop Talk' },
+  { value: 'Business Note', emoji: '📊', label: 'Business Note' },
+  { value: 'Community Care', emoji: '🤲', label: 'Community Care' },
+  { value: 'Helping Hand', emoji: '🛟', label: 'Helping Hand' },
+  { value: 'Shoutout', emoji: '📣', label: 'Shoutout' },
+  { value: 'Opinion', emoji: '💬', label: 'Opinion' },
+  { value: 'Question', emoji: '❓', label: 'Question' },
+  { value: 'Poll Vibe', emoji: '🗳️', label: 'Poll Vibe' },
+  { value: 'Announcement', emoji: '📢', label: 'Announcement' },
+  { value: 'Reminder', emoji: '⏰', label: 'Reminder' },
+];
+
+const MOOD_OPTIONS: MoodOption[] = [...TOP_15_MOODS, ...EXTRA_MOODS];
 
 type Audience = 'public' | 'community' | 'family';
 
@@ -94,18 +201,25 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
     if (code) getEventByCode(code).then(setEvent);
   }, []);
 
+  const selectedMoodObj = useMemo(
+    () => MOOD_OPTIONS.find((m) => m.value === mood) ?? null,
+    [mood]
+  );
+
   const filteredMoods = useMemo(() => {
     const q = moodSearch.trim().toLowerCase();
     const base = q
-      ? MOOD_OPTIONS.filter((m) => m.toLowerCase().includes(q))
-      : [...MOOD_OPTIONS];
+      ? MOOD_OPTIONS.filter(
+          (m) => m.label.toLowerCase().includes(q) || m.emoji.toLowerCase().includes(q)
+        )
+      : MOOD_OPTIONS;
     if (showAllMoods || q) return base;
-    const initial = base.slice(0, 12);
-    if (mood && !initial.includes(mood as (typeof MOOD_OPTIONS)[number])) {
-      return [mood, ...initial];
+    const topSlice = base.slice(0, 15);
+    if (selectedMoodObj && !topSlice.some((m) => m.value === selectedMoodObj.value)) {
+      return [selectedMoodObj, ...topSlice];
     }
-    return initial;
-  }, [moodSearch, showAllMoods, mood]);
+    return topSlice;
+  }, [moodSearch, showAllMoods, selectedMoodObj]);
 
   function switchTab(next: TabKey) {
     setTab(next);
@@ -462,11 +576,11 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             )}
           </div>
 
-          {/* Mood / Vibe (100+ options with search + expand) */}
+          {/* Mood / Vibe (Top 15 + 100+ options with emoji, search & vertical scroll) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="mood-search" className="text-sm font-semibold text-teal-900">
-                Mood / Vibe{mood ? ` · ${mood}` : ''}
+                Mood / Vibe{selectedMoodObj ? ` · ${selectedMoodObj.emoji} ${selectedMoodObj.label}` : ''}
               </label>
               <div className="flex items-center gap-2">
                 {mood && (
@@ -483,7 +597,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   onClick={() => setShowAllMoods((v) => !v)}
                   className="text-xs font-semibold text-teal-700 hover:underline"
                 >
-                  {showAllMoods ? 'Show less' : `All (${MOOD_OPTIONS.length})`}
+                  {showAllMoods ? 'Top 15' : `All (${MOOD_OPTIONS.length})`}
                 </button>
               </div>
             </div>
@@ -495,29 +609,30 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                 type="text"
                 value={moodSearch}
                 onChange={(e) => setMoodSearch(e.target.value)}
-                placeholder="Search from 100+ moods & vibes..."
+                placeholder="Search moods & vibes..."
                 className="w-full rounded-2xl border border-slate-300 bg-slate-50 pl-10 pr-4 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1 snapmanch-tabs-scroll">
+            <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-scroll rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
               {filteredMoods.length === 0 ? (
-                <p className="text-xs text-slate-400 py-1">No matching mood found.</p>
+                <p className="text-xs text-slate-400 py-1 px-1">No matching mood found.</p>
               ) : (
                 filteredMoods.map((item) => {
-                  const active = mood === item;
+                  const active = mood === item.value;
                   return (
                     <button
-                      key={item}
+                      key={item.value}
                       type="button"
-                      onClick={() => setMood(active ? '' : item)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                      onClick={() => setMood(active ? '' : item.value)}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                         active
                           ? 'bg-teal-700 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      {item}
+                      <span>{item.emoji}</span>
+                      <span>{item.label}</span>
                     </button>
                   );
                 })
