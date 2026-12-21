@@ -88,11 +88,8 @@ export default function ProfileScreen({
   const coverFileRef = useRef<HTMLInputElement>(null);
   const loadSeqRef = useRef(0);
 
-  const { following, counts, toggle: toggleFollow, busy: followBusy } = useFollow(
-    targetId,
-    currentUserId,
-    onToast
-  );
+  const { following, counts, toggle: toggleFollow, busy: followBusy, refresh: refreshFollow } =
+    useFollow(targetId || null, currentUserId || null, onToast);
 
   useEffect(() => {
     setEditing(false);
@@ -818,7 +815,7 @@ export default function ProfileScreen({
       </div>
 
       <div className="border-t border-slate-100 mt-2">
-        <div className="flex border-b border-slate-100 px-2 overflow-x-auto no-scrollbar notranslate">
+        <div className="flex border-b border-slate-100 px-2 overflow-x-auto scroll-smooth snapmanch-tabs-scroll notranslate">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
