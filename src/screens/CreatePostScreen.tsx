@@ -622,7 +622,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   onClick={() => setShowAllMoods((v) => !v)}
                   className="text-xs font-semibold text-teal-700 hover:underline"
                 >
-                  {showAllMoods ? 'Top 15' : 'More moods'}
+                  {showAllMoods ? 'Top 15' : `More moods (${MOOD_OPTIONS.length})`}
                 </button>
               </div>
             </div>
