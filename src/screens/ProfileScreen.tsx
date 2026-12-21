@@ -89,8 +89,9 @@ export default function ProfileScreen({
   const loadSeqRef = useRef(0);
 
   const { following, counts, toggle: toggleFollow, busy: followBusy } = useFollow(
-    isMe ? null : targetId,
-    currentUserId
+    targetId,
+    currentUserId,
+    onToast
   );
 
   useEffect(() => {
@@ -99,12 +100,13 @@ export default function ProfileScreen({
     setConfirmDelete(false);
     setConfirmLogout(false);
     setFollowModal(null);
+    setFollowUsers([]);
     setOpenPost(null);
     setTab('posts');
     setPosts([]);
     setMySansthas([]);
     setSansthaRoles({});
-    setProfile(isMe ? (myProfile as ProfileExtended | null) : null);
+    if (isMe && myProfile) setProfile(myProfile as ProfileExtended);
     if (!isMe) setSavedPosts(null);
   }, [targetId, isMe, myProfile]);
 
@@ -172,6 +174,7 @@ export default function ProfileScreen({
   useEffect(() => {
     if (!followModal || !targetId) return;
     let cancelled = false;
+    setFollowUsers([]);
     setFollowListLoading(true);
     (async () => {
       try {
@@ -179,11 +182,15 @@ export default function ProfileScreen({
           followModal === 'followers'
             ? await supabase.from('follows').select('follower_id').eq('following_id', targetId)
             : await supabase.from('follows').select('following_id').eq('follower_id', targetId);
-        const ids = (rowsRes.data ?? [])
-          .map((r: Record<string, string>) =>
-            followModal === 'followers' ? r.follower_id : r.following_id
+        const ids = Array.from(
+          new Set(
+            (rowsRes.data ?? [])
+              .map((r: Record<string, string>) =>
+                followModal === 'followers' ? r.follower_id : r.following_id
+              )
+              .filter((id) => Boolean(id) && id !== targetId)
           )
-          .filter(Boolean);
+        );
         if (!ids.length || cancelled) {
           if (!cancelled) setFollowUsers([]);
           return;
@@ -528,7 +535,7 @@ export default function ProfileScreen({
               ) : (
                 <>
                   <button
-                    onClick={toggleFollow}
+                    onClick={() => void toggleFollow()}
                     disabled={followBusy}
                     className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
                       following
@@ -1103,7 +1110,7 @@ export default function ProfileScreen({
 
       {followModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
           onClick={() => setFollowModal(null)}
         >
           <div
@@ -1202,7 +1209,7 @@ export default function ProfileScreen({
 
       {confirmLogout && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
           onClick={() => setConfirmLogout(false)}
         >
           <div
@@ -1234,7 +1241,7 @@ export default function ProfileScreen({
 
       {confirmDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
           onClick={() => setConfirmDelete(false)}
         >
           <div
