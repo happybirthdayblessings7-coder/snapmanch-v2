@@ -27,6 +27,24 @@ export function useFollow(
     });
   }, []);
 
+  const loadRelation = useCallback(async (viewerId: string, targetId: string) => {
+    if (!viewerId || !targetId || viewerId === targetId) {
+      setFollowing(false);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('follows')
+      .select('follower_id')
+      .eq('follower_id', viewerId)
+      .eq('following_id', targetId)
+      .maybeSingle();
+    if (error) {
+      console.error('Follow relation check error:', error);
+      return;
+    }
+    setFollowing(Boolean(data));
+  }, []);
+
   useEffect(() => {
     if (!targetUserId) return;
     void loadCounts(targetUserId);
@@ -39,13 +57,18 @@ export function useFollow(
     }
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('follows')
         .select('follower_id')
         .eq('follower_id', currentUserId)
         .eq('following_id', targetUserId)
         .maybeSingle();
-      if (!cancelled) setFollowing(Boolean(data));
+      if (cancelled) return;
+      if (error) {
+        console.error('Follow relation check error:', error);
+        return;
+      }
+      setFollowing(Boolean(data));
     })();
     return () => {
       cancelled = true;
@@ -55,9 +78,13 @@ export function useFollow(
   const toggle = useCallback(async () => {
     if (!targetUserId || !currentUserId || targetUserId === currentUserId || busy) return;
     setBusy(true);
-    const next = !following;
+    const prevFollowing = following;
+    const next = !prevFollowing;
     setFollowing(next);
-    setCounts((c) => ({ ...c, followers: Math.max(0, c.followers + (next ? 1 : -1)) }));
+    setCounts((c) => ({
+      ...c,
+      followers: Math.max(0, c.followers + (next ? 1 : -1)),
+    }));
 
     try {
       if (next) {
@@ -74,17 +101,25 @@ export function useFollow(
           .eq('following_id', targetUserId);
         if (error) throw error;
       }
-      await loadCounts(targetUserId);
+      await Promise.all([loadCounts(targetUserId), loadRelation(currentUserId, targetUserId)]);
     } catch (err) {
-      setFollowing(!next);
-      await loadCounts(targetUserId);
+      setFollowing(prevFollowing);
+      await Promise.all([loadCounts(targetUserId), loadRelation(currentUserId, targetUserId)]);
       const msg = err instanceof Error ? err.message : 'Follow action failed';
       console.error('Follow toggle error:', err);
       onError?.(msg);
     } finally {
       setBusy(false);
     }
-  }, [targetUserId, currentUserId, busy, following, loadCounts, onError]);
+  }, [targetUserId, currentUserId, busy, following, loadCounts, loadRelation, onError]);
 
-  return { following, counts, toggle, busy };
+  const refresh = useCallback(async () => {
+    if (!targetUserId) return;
+    await loadCounts(targetUserId);
+    if (currentUserId && currentUserId !== targetUserId) {
+      await loadRelation(currentUserId, targetUserId);
+    }
+  }, [targetUserId, currentUserId, loadCounts, loadRelation]);
+
+  return { following, counts, toggle, busy, refresh };
 }
