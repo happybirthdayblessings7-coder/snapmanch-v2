@@ -12,6 +12,8 @@ import {
   CalendarClock,
   Clock,
   Languages,
+  Repeat2,
+  MapPin,
 } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
@@ -79,7 +81,7 @@ export default function PostCard({
 
   const likeCount = post.post_likes?.length ?? 0;
   const commentCount = comments.length || post.comments?.[0]?.count || 0;
-  const author = post.profile;
+  const author = post.profile ?? post.profiles ?? null;
   const isMine = post.user_id === currentUserId;
   const moodKey = MOODS.includes(post.mood as Mood) ? (post.mood as Mood) : null;
   const scheduled = !!post.scheduled_at && new Date(post.scheduled_at).getTime() > now;
@@ -147,11 +149,19 @@ export default function PostCard({
           <span>Official {t('notice')}</span>
         </div>
       )}
+
+      {post.repost_of && (
+        <div className="flex items-center gap-1.5 px-4 pt-2 text-[11px] font-semibold text-teal-800">
+          <Repeat2 className="w-3.5 h-3.5 text-teal-700" />
+          <span>Reposted</span>
+        </div>
+      )}
+
       <div className="flex items-center gap-3 px-4 py-2.5">
         <button onClick={() => author && onOpenProfile(author.id)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
           <Avatar name={author?.username ?? '?'} color={author?.avatar_color ?? 'from-teal-600 to-teal-800'} size="md" ring />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-teal-900 leading-tight truncate">{author?.display_name || author?.username || 'Unknown'}</p>
+            <p className="text-sm font-semibold text-teal-900 leading-tight truncate notranslate">{author?.display_name || author?.username || 'Unknown'}</p>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
               {post.visibility === 'family' && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-1.5 font-semibold shrink-0">
@@ -160,6 +170,12 @@ export default function PostCard({
                 </span>
               )}
               {moodKey && <span className="shrink-0">{MOOD_EMOJI[moodKey]} {moodLabel(lang, moodKey)}</span>}
+              {post.place_name && (
+                <span className="inline-flex items-center gap-0.5 text-teal-700 truncate">
+                  <MapPin className="w-2.5 h-2.5 shrink-0" />
+                  {post.place_name}
+                </span>
+              )}
               {post.sanstha && <span className="truncate">{post.sanstha.emoji} {post.sanstha.name} ·</span>}
               {scheduled && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-1.5 font-semibold shrink-0">
@@ -329,7 +345,7 @@ export default function PostCard({
 
         {post.caption && !locked && (
           <p className="text-sm text-slate-700 mt-1 leading-relaxed">
-            <button onClick={() => author && onOpenProfile(author.id)} className="font-semibold mr-1.5 text-teal-900 hover:underline">
+            <button onClick={() => author && onOpenProfile(author.id)} className="font-semibold mr-1.5 text-teal-900 hover:underline notranslate">
               {author?.username}
             </button>
             {translated ?? post.caption}
@@ -357,7 +373,7 @@ export default function PostCard({
           <div className="mt-2 space-y-1">
             {comments.slice(0, 2).map((c) => (
               <p key={c.id} className="text-sm text-slate-700 leading-relaxed">
-                <button onClick={() => c.profile && onOpenProfile(c.profile.id)} className="font-semibold mr-1.5 text-teal-900 hover:underline">
+                <button onClick={() => c.profile && onOpenProfile(c.profile.id)} className="font-semibold mr-1.5 text-teal-900 hover:underline notranslate">
                   {c.profile?.username}
                 </button>
                 {c.body}
