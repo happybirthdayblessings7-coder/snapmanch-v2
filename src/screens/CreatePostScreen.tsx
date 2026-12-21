@@ -48,7 +48,7 @@ const TOP_15_MOODS: MoodOption[] = [
   { value: 'Family Time', emoji: '🏡', label: 'Family Time' },
   { value: 'Foodie', emoji: '🍲', label: 'Foodie' },
   { value: 'Desi Swag', emoji: '😎', label: 'Desi Swag' },
-  { value: 'Haryanvi Pride', emoji: '🫡', label: 'Haryanvi Pride' },
+  { value: 'Haryanvi Pride', emoji: '🇮🇳', label: 'Haryanvi Pride' },
 ];
 
 const EXTRA_MOODS: MoodOption[] = [
@@ -576,7 +576,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             )}
           </div>
 
-          {/* Mood / Vibe (Top 15 + 100+ options with emoji, search & vertical scroll) */}
+          {/* Mood / Vibe (Top 15 + 116 options with emoji, search & vertical scroll) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="mood-search" className="text-sm font-semibold text-teal-900">
@@ -614,7 +614,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-scroll rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
+            <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
               {filteredMoods.length === 0 ? (
                 <p className="text-xs text-slate-400 py-1 px-1">No matching mood found.</p>
               ) : (
@@ -638,6 +638,11 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                 })
               )}
             </div>
+            <p className="text-[11px] text-slate-400">
+              {showAllMoods || moodSearch.trim()
+                ? `Showing ${filteredMoods.length} moods — scroll inside box to view all.`
+                : 'Showing Top 15 moods. Tap All (116) to browse every mood.'}
+            </p>
           </div>
 
           {/* Location tag (custom text input) */}
