@@ -384,9 +384,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
                   onClick={() => fileRef.current?.click()}
                   className="w-full rounded-2xl border-2 border-dashed border-teal-300 bg-teal-50/60 py-14 flex flex-col items-center gap-3 hover:bg-teal-50 transition"
                 >
-                  <div className="w-16 h
->
-                    <div className="w-16 h-16 rounded-2xl bg-teal-600 flex items-center justify-center">
+                 <div className="w-16 h-16 rounded-2xl bg-teal-600 flex items-center justify-center">
                       <ImagePlus className="w-8 h-8 text-white" strokeWidth={1.6} />
                     </div>
                     <span className="text-base font-bold text-teal-800">
