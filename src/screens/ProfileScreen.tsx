@@ -1,31 +1,8 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
 import {
-  Loader2,
-  LogOut,
-  Grid3X3,
-  Camera,
-  Check,
-  X,
-  AlertTriangle,
-  UserPlus,
-  UserCheck,
-  Home,
-  Users,
-  Clock,
-  MapPin,
-  Share2,
-  Lock,
-  CalendarClock,
-  Trash2,
-  Bookmark,
-  MoreHorizontal,
-  Flag,
-  Ban,
-  VolumeX,
-  Moon,
-  Sun,
-  IdCard,
-  MessageSquare,
+  Loader2, LogOut, Grid3X3, Camera, Check, X, AlertTriangle, UserPlus, UserCheck,
+  Home, Users, Clock, MapPin, Share2, Lock, CalendarClock, Trash2, Bookmark,
+  MoreHorizontal, Flag, Ban, VolumeX, Moon, Sun, IdCard, MessageSquare,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -53,9 +30,7 @@ interface ProfileScreenProps {
   onToast: (msg: string) => void;
   onDeleted?: () => void;
 }
-
 type ProfileTab = 'posts' | 'saved' | 'family' | 'communities' | 'capsules' | 'scheduled';
-
 type ProfileExtended = ProfileType & {
   is_private?: boolean;
   dm_profile_enabled?: boolean;
@@ -128,15 +103,12 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
     if (!session?.user || !targetId) return;
     const seq = ++loadSeqRef.current;
     setLoading(true);
-
     const [profileRes, postsRes, sansthaRes] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', targetId).maybeSingle(),
       supabase
         .from('posts')
         .select(
-          `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code,
-           post_likes(user_id),
-           comments(count)`
+          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code, post_likes(user_id), comments(count)'
         )
         .eq('user_id', targetId)
         .order('created_at', { ascending: false }),
@@ -146,50 +118,39 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
         .eq('created_by', targetId)
         .order('created_at', { ascending: false }),
     ]);
-
     if (seq !== loadSeqRef.current) return;
-
     setProfile((profileRes.data as ProfileExtended | null) ?? null);
     if (postsRes.data) {
       const attached = await attachPostRelations(postsRes.data as unknown as PostRow[]);
       if (seq !== loadSeqRef.current) return;
       setPosts(attached);
-    } else {
-      setPosts([]);
-    }
+    } else setPosts([]);
 
     const createdList: Sanstha[] = sansthaRes.data ?? [];
     const roleMap: Record<string, string> = {};
     for (const s of createdList) roleMap[s.id] = 'Owner / Admin';
-
     let allSansthas: Sanstha[] = [...createdList];
     const { data: memberRows } = await supabase
       .from('sanstha_members')
       .select('sanstha_id, role')
       .eq('user_id', targetId);
-
     if (seq !== loadSeqRef.current) return;
-
-    if (memberRows && memberRows.length > 0) {
+    if (memberRows?.length) {
       const joinedIds = memberRows
         .map((m: { sanstha_id: string; role?: string }) => {
           if (m.sanstha_id && !roleMap[m.sanstha_id]) roleMap[m.sanstha_id] = m.role || 'Member';
           return m.sanstha_id;
         })
         .filter((id: string) => id && !createdList.some((c) => c.id === id));
-
-      if (joinedIds.length > 0) {
+      if (joinedIds.length) {
         const { data: joinedSansthas } = await supabase
           .from('sansthas')
           .select('*')
           .in('id', joinedIds);
         if (seq !== loadSeqRef.current) return;
-        if (joinedSansthas) {
-          allSansthas = [...allSansthas, ...(joinedSansthas as Sanstha[])];
-        }
+        if (joinedSansthas) allSansthas = [...allSansthas, ...(joinedSansthas as Sanstha[])];
       }
     }
-
     setMySansthas(allSansthas);
     setSansthaRoles(roleMap);
     setLoading(false);
@@ -231,15 +192,11 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       const { data } = await supabase
         .from('posts')
         .select(
-          `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code,
-           post_likes(user_id),
-           comments(count)`
+          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code, post_likes(user_id), comments(count)'
         )
         .in('id', [...ids])
         .limit(100);
-      if (!cancelled && data) {
-        setSavedPosts(await attachPostRelations(data as unknown as PostRow[]));
-      }
+      if (!cancelled && data) setSavedPosts(await attachPostRelations(data as unknown as PostRow[]));
     })();
     return () => {
       cancelled = true;
@@ -247,8 +204,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   }, [isMe]);
 
   useEffect(() => {
-    if (!isMe) return;
-    void mySavedPostIds().then((ids) => setSavedIds(ids));
+    if (isMe) void mySavedPostIds().then(setSavedIds);
   }, [isMe, savedPosts]);
 
   async function uploadProfileImage(file: File, kind: 'avatar' | 'cover') {
@@ -256,10 +212,9 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
     try {
       const compressed = await compressImage(file);
       const path = `${currentUserId}/${kind}-${Date.now()}.jpg`;
-      const { error: upErr } = await supabase.storage.from('posts').upload(path, compressed, {
-        contentType: 'image/jpeg',
-        upsert: false,
-      });
+      const { error: upErr } = await supabase.storage
+        .from('posts')
+        .upload(path, compressed, { contentType: 'image/jpeg', upsert: false });
       if (upErr) throw upErr;
       const url = supabase.storage.from('posts').getPublicUrl(path).data.publicUrl;
       const { error: dbErr } = await supabase
@@ -362,7 +317,6 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   const isBlocked = blocked.has(targetId);
   const isMuted = muted.has(targetId);
   const profileDmOn = Boolean(profile?.dm_profile_enabled);
-
   const tabs: { key: ProfileTab; label: string; icon: typeof Grid3X3 }[] = [
     { key: 'posts', label: t('myPosts'), icon: Grid3X3 },
     ...(isMe ? [{ key: 'saved' as ProfileTab, label: t('savedTab'), icon: Bookmark }] : []),
@@ -598,129 +552,133 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                             onClick={() => {
                               setShowUserMenu(false);
                               if (isBlocked) {
-                                unblock(targetId);
-                                onToast(t('unblockedToast'));
-                              } else {
-                                block(targetId);
-                                onToast(t('blockedToast'));
-                              }
-                            }}
-                            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
-                          >
-                            <Ban className="w-4 h-4" />
-                            {isBlocked ? t('unblockUser') : t('blockUser')}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
+                                unblock(target
+                                        targetId);
+                              onToast(t('unblockedToast'));
+                            } else {
+                              block(targetId);
+                              onToast(t('blockedToast'));
+                            }
+                          }}
+                          className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                        >
+                          <Ban className="w-4 h-4" />
+                          {isBlocked ? t('unblockUser') : t('blockUser')}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSave} className="mt-4 space-y-3">
+          <input
+            type="text"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t('displayName')}
+            maxLength={40}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+          />
+          <textarea
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            placeholder={t('aboutYou')}
+            rows={2}
+            maxLength={160}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none resize-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+          />
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder={t('yourCityProfile')}
+            maxLength={60}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+          />
+
+          <div className="pt-2 space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+              Privacy & DM Toggles
+            </p>
+            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <span>Private profile</span>
+              <input
+                type="checkbox"
+                checked={isPrivate}
+                onChange={(e) => setIsPrivate(e.target.checked)}
+                className="h-4 w-4 accent-teal-700"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <span>Profile DM</span>
+              <input
+                type="checkbox"
+                checked={dmProfileEnabled}
+                onChange={(e) => setDmProfileEnabled(e.target.checked)}
+                className="h-4 w-4 accent-teal-700"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <span>Family DM</span>
+              <input
+                type="checkbox"
+                checked={dmFamilyEnabled}
+                onChange={(e) => setDmFamilyEnabled(e.target.checked)}
+                className="h-4 w-4 accent-teal-700"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <span>Communities DM</span>
+              <input
+                type="checkbox"
+                checked={dmCommunityEnabled}
+                onChange={(e) => setDmCommunityEnabled(e.target.checked)}
+                className="h-4 w-4 accent-teal-700"
+              />
+            </label>
+          </div>
+
+          <div className="pt-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
+              {t('socialLinks')}
+            </p>
+            <div className="space-y-2">
+              {SOCIAL_FIELDS.map((f) => (
+                <div key={f.key} className="flex items-center gap-2">
+                  <span className="w-20 shrink-0 text-xs font-semibold text-slate-500">
+                    {f.label}
+                  </span>
+                  <input
+                    type="text"
+                    value={links[f.key] ?? ''}
+                    onChange={(e) => setLinks((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    placeholder={f.placeholder}
+                    maxLength={120}
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+                  />
+                </div>
+              ))}
             </div>
           </div>
-        ) : (
-          <form onSubmit={handleSave} className="mt-4 space-y-3">
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder={t('displayName')}
-              maxLength={40}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-            />
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder={t('aboutYou')}
-              rows={2}
-              maxLength={160}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none resize-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-            />
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder={t('yourCityProfile')}
-              maxLength={60}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-            />
 
-            <div className="pt-2 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                Privacy & DM Toggles
-              </p>
-              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                <span>Private profile</span>
-                <input
-                  type="checkbox"
-                  checked={isPrivate}
-                  onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
-                />
-              </label>
-              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                <span>Profile DM</span>
-                <input
-                  type="checkbox"
-                  checked={dmProfileEnabled}
-                  onChange={(e) => setDmProfileEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
-                />
-              </label>
-              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                <span>Family DM</span>
-                <input
-                  type="checkbox"
-                  checked={dmFamilyEnabled}
-                  onChange={(e) => setDmFamilyEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
-                />
-              </label>
-              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                <span>Communities DM</span>
-                <input
-                  type="checkbox"
-                  checked={dmCommunityEnabled}
-                  onChange={(e) => setDmCommunityEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-teal-700"
-                />
-              </label>
-            </div>
-
-            <div className="pt-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
-                {t('socialLinks')}
-              </p>
-              <div className="space-y-2">
-                {SOCIAL_FIELDS.map((f) => (
-                  <div key={f.key} className="flex items-center gap-2">
-                    <span className="w-20 shrink-0 text-xs font-semibold text-slate-500">{f.label}</span>
-                    <input
-                      type="text"
-                      value={links[f.key] ?? ''}
-                      onChange={(e) => setLinks((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      placeholder={f.placeholder}
-                      maxLength={120}
-                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 py-2 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition hover:bg-teal-800 disabled:opacity-60"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                {t('save')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 py-2 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition hover:bg-teal-800 disabled:opacity-60"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              {t('save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="rounded-lg bg-slate-1
+            "rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
               >
                 <X className="w-4 h-4" />
                 {t('cancel')}
@@ -871,3 +829,339 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                     )}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-semibold">
                       <span>♥ {p.post_likes?.length ?? 0}</span>
+                      <span>💬 {p.comments?.[0]?.count ?? 0}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+
+        {tab === 'saved' &&
+          isMe &&
+          (savedPosts === null ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+            </div>
+          ) : savedPosts.length === 0 ? (
+            <div className="text-center py-14 px-6">
+              <Bookmark className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+              <p className="text-sm font-semibold text-teal-900">{t('noSavedPosts')}</p>
+              <p className="text-sm text-slate-500 mt-1">{t('noSavedPostsHint')}</p>
+            </div>
+          ) : (
+            <ul className="grid grid-cols-3 gap-[2px] p-[2px]">
+              {savedPosts.map((p) => (
+                <li key={p.id}>
+                  <button
+                    onClick={() => setOpenPost(p)}
+                    className="relative aspect-square bg-slate-100 overflow-hidden w-full text-left"
+                    aria-label="Open saved post"
+                  >
+                    {p.image_url ? (
+                      <img
+                        src={p.image_url}
+                        alt={p.caption ?? 'Post'}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-50 to-amber-50 p-2">
+                        <span className="text-[10px] text-teal-900 line-clamp-6 leading-snug text-center">
+                          {p.caption}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+
+        {tab === 'family' &&
+          (isMe ? (
+            <div className="space-y-5 pt-4">
+              <FamilyPanel currentUserId={currentUserId} onToast={onToast} />
+              <div>
+                <div className="px-4 mb-3">
+                  <h3 className="text-base font-bold text-teal-900">{t('familyGroups')}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{t('privateHint')}</p>
+                </div>
+                <FamilyGroupsPanel onToast={onToast} />
+              </div>
+            </div>
+          ) : (
+            <p className="text-center text-sm text-slate-500 py-12">{t('familyCircle')}</p>
+          ))}
+
+        {tab === 'communities' && (
+          <div className="px-4 py-4">
+            {mySansthas.length === 0 ? (
+              <div className="text-center py-10 px-6">
+                <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+                <p className="text-sm font-semibold text-teal-900">{t('myCommunities')}</p>
+                <p className="text-sm text-slate-500 mt-1">{t('beFirst')}</p>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {mySansthas.map((s) => (
+                  <li key={s.id} className="space-y-1">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                        {sansthaRoles[s.id] ?? (s.created_by === targetId ? 'Owner / Admin' : 'Member')}
+                      </span>
+                    </div>
+                    <SansthaMembersPanel sanstha={s} onToast={onToast} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {tab === 'communities' && isMe && (
+          <div className="border-t-8 border-slate-50">
+            <div className="px-4 pt-5 pb-1">
+              <h3 className="text-base font-bold text-teal-900">{t('eventAlbums')}</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Share a QR code so guests can add photos to an album.
+              </p>
+            </div>
+            <EventAlbumsPanel onToast={onToast} />
+          </div>
+        )}
+
+        {tab === 'scheduled' &&
+          isMe &&
+          (scheduledPosts.length === 0 ? (
+            <div className="text-center py-14 px-6">
+              <Clock className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+              <p className="text-sm font-semibold text-teal-900">{t('scheduledEmpty')}</p>
+              <p className="text-sm text-slate-500 mt-1">{t('scheduledEmptyHint')}</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {scheduledPosts.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="w-12 h-12 rounded-xl bg-teal-50 overflow-hidden shrink-0 flex items-center justify-center">
+                    {p.image_url ? (
+                      <img src={p.image_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                    ) : (
+                      <Clock className="w-5 h-5 text-teal-700" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-teal-900 truncate">
+                      {p.caption || t('newPost')}
+                    </p>
+                    <p className="text-xs text-teal-700 flex items-center gap-1 mt-0.5">
+                      <Clock className="w-3 h-3" />
+                      {t('scheduled')}:{' '}
+                      {new Date(p.scheduled_at!).toLocaleString(undefined, {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => deleteScheduledPost(p.id)}
+                    aria-label={t('removeMember')}
+                    className="p-2 rounded-full text-red-500 hover:bg-red-50 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+
+        {tab === 'capsules' &&
+          (loading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+            </div>
+          ) : capsulePosts.length === 0 ? (
+            <div className="text-center py-14 px-6">
+              <CalendarClock className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+              <p className="text-sm font-semibold text-teal-900">{t('noCapsules')}</p>
+              <p className="text-sm text-slate-500 mt-1">{t('noCapsulesHint')}</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {capsulePosts.map((p) => {
+                const locked = isCapsuleLocked(p);
+                return (
+                  <li key={p.id}>
+                    <button
+                      onClick={() => setOpenPost(p)}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 transition"
+                    >
+                      <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt=""
+                            className={`w-full h-full object-cover ${locked ? 'blur-md scale-125' : ''}`}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <CalendarClock
+                            className={`w-5 h-5 text-teal-700 ${locked ? 'opacity-70' : ''}`}
+                          />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`text-sm font-semibold text-teal-900 truncate ${
+                            locked ? 'blur-sm' : ''
+                          }`}
+                        >
+                          {p.caption || t('lockedPost')}
+                        </p>
+                        <p className="text-xs text-amber-700 flex items-center gap-1 mt-0.5">
+                          {locked ? (
+                            <>
+                              <Lock className="w-3 h-3" />
+                              {t('unlocksOn')}{' '}
+                              {new Date(p.unlock_at!).toLocaleDateString(undefined, {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </>
+                          ) : (
+                            t('lockedPost')
+                          )}
+                        </p>
+                      </div>
+                      {locked ? (
+                        <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+      </div>
+
+      {openPost && (
+        <PostModal
+          post={openPost}
+          currentUserId={currentUserId}
+          saved={savedIds.has(openPost.id)}
+          onToggleSave={handleToggleSave}
+          onClose={() => setOpenPost(null)}
+          onDeleted={(postId) => {
+            setOpenPost(null);
+            setPosts((prev) => prev.filter((p) => p.id !== postId));
+            onToast('Post deleted');
+          }}
+        />
+      )}
+
+      {isMe && showIdCard && profile?.unique_id && (
+        <DigitalIdCard
+          name={profile.display_name || profile.username}
+          sub={`@${profile.username}${profile.city ? ` · ${profile.city}` : ''}`}
+          uniqueId={profile.unique_id}
+          color={profile.avatar_color}
+          avatarUrl={profile.avatar_url}
+          username={profile.username}
+          onClose={() => setShowIdCard(false)}
+          onToast={onToast}
+        />
+      )}
+
+      {reportingUser && profile && (
+        <ReportModal
+          title="this user"
+          onSubmit={async (reason, details) => {
+            const { reportUser } = await import('@/lib/reports');
+            await reportUser(targetId, reason, details);
+          }}
+          onClose={() => setReportingUser(false)}
+          onDone={() => setReportingUser(false)}
+        />
+      )}
+
+      {confirmLogout && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setConfirmLogout(false
+                                          )}
+        onClick={() => setConfirmLogout(false)}
+      >
+        <div
+          className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 className="text-base font-bold text-teal-900">Log out of SnapManch?</h3>
+          <p className="text-sm text-slate-600 mt-1.5">You can sign back in anytime.</p>
+          <div className="flex gap-2 mt-5">
+            <button
+              onClick={() => {
+                setConfirmLogout(false);
+                void signOut();
+              }}
+              className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition"
+            >
+              {t('logOut')}
+            </button>
+            <button
+              onClick={() => setConfirmLogout(false)}
+              className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition"
+            >
+              {t('cancel')}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {confirmDelete && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        onClick={() => setConfirmDelete(false)}
+      >
+        <div
+          className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5 text-red-600" />
+            </div>
+            <h3 className="text-base font-bold text-teal-900">Delete your account?</h3>
+          </div>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Are you sure? This will permanently delete your profile, posts, stories, and communities. This cannot be
+            undone.
+          </p>
+          <div className="flex gap-2 mt-5">
+            <button
+              onClick={handleDeleteAccount}
+              disabled={deleting}
+              className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+            >
+              {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {deleting ? 'Deleting…' : 'Yes, delete everything'}
+            </button>
+            <button
+              onClick={() => setConfirmDelete(false)}
+              disabled={deleting}
+              className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
+}
