@@ -676,8 +676,8 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="rounded-lg bg-slate-1
-            "rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
+             className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
+              > 
               >
                 <X className="w-4 h-4" />
                 {t('cancel')}
