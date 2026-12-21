@@ -552,9 +552,8 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                             onClick={() => {
                               setShowUserMenu(false);
                               if (isBlocked) {
-                                unblock(target
-                                        targetId);
-                              onToast(t('unblockedToast'));
+                                unblock(targetId);
+                                 onToast(t('unblockedToast'));
                             } else {
                               block(targetId);
                               onToast(t('blockedToast'));
