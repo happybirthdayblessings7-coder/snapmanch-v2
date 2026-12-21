@@ -226,3 +226,19 @@ html.dark .hover\:bg-slate-200:hover {
   overflow: visible;
   padding-top: 0.25rem;
 }
+
+.snapmanch-tabs-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.snapmanch-tabs-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 9999px;
+}
+.snapmanch-tabs-scroll::-webkit-scrollbar-thumb {
+  background: #0f766e;
+  border-radius: 9999px;
+}
+.snapmanch-tabs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #0f766e #f1f5f9;
+}
