@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { useBlockedUsers } from '@/lib/ids';
 import Avatar from '@/components/Avatar';
 import ReportModal from '@/components/ReportModal';
-import CommentThread from '@/components/CommentThread';
+import CommentThread, { type CommentNode } from '@/components/CommentThread';
 import type { Post, Profile } from '@/lib/types';
 
 interface PostModalProps {
@@ -36,12 +36,6 @@ interface CommentRowBase {
   created_at: string;
 }
 
-export interface CommentNode extends CommentRowBase {
-  parent_id: string | null;
-  replies: CommentNode[];
-  profiles?: CommentProfile | null;
-}
-
 function buildCommentTree(
   rows: CommentRowBase[],
   pmap: Map<string, CommentProfile>
@@ -51,8 +45,12 @@ function buildCommentTree(
 
   for (const r of rows) {
     map.set(r.id, {
-      ...r,
+      id: r.id,
+      post_id: r.post_id,
+      user_id: r.user_id,
+      body: r.body,
       parent_id: r.parent_id ?? null,
+      created_at: r.created_at,
       replies: [],
       profiles: pmap.get(r.user_id) ?? null,
     });
