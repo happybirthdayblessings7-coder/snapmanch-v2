@@ -264,3 +264,31 @@ html.dark .hover\:bg-slate-200:hover {
   width: 0;
   height: 0;
 }
+.snapmanch-moods-scroll {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #0f766e #e2e8f0;
+}
+
+.snapmanch-moods-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.snapmanch-moods-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 9999px;
+}
+
+.snapmanch-moods-scroll::-webkit-scrollbar-thumb {
+  background: #0f766e;
+  border-radius: 9999px;
+}
+
+.snapmanch-moods-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
