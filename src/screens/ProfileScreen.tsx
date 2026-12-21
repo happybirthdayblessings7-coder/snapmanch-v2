@@ -88,7 +88,7 @@ export default function ProfileScreen({
   const coverFileRef = useRef<HTMLInputElement>(null);
   const loadSeqRef = useRef(0);
 
-  const { following, counts, toggle: toggleFollow, busy: followBusy, refresh: refreshFollow } =
+  const { following, counts, toggle: toggleFollow, busy: followBusy } =
     useFollow(targetId || null, currentUserId || null, onToast);
 
   useEffect(() => {
@@ -127,13 +127,33 @@ export default function ProfileScreen({
         .order('created_at', { ascending: false }),
     ]);
     if (seq !== loadSeqRef.current) return;
-    setProfile((profileRes.data as ProfileExtended | null) ?? null);
-    if (postsRes.data) {
-      const attached = await attachPostRelations(postsRes.data as unknown as PostRow[]);
-      if (seq !== loadSeqRef.current) return;
-      setPosts(attached);
-    } else setPosts([]);
 
+    if (profileRes.error) {
+      console.error('Profile fetch error:', profileRes.error);
+    }
+    setProfile((profileRes.data as ProfileExtended | null) ?? null);
+
+    if (postsRes.error) {
+      console.error('Posts fetch error:', postsRes.error);
+      onToast(postsRes.error.message || 'Could not load posts');
+      setPosts([]);
+    } else if (postsRes.data) {
+      try {
+        const attached = await attachPostRelations(postsRes.data as unknown as PostRow[]);
+        if (seq !== loadSeqRef.current) return;
+        setPosts(attached);
+      } catch (err) {
+        console.error('Post relations error:', err);
+        if (seq !== loadSeqRef.current) return;
+        setPosts(postsRes.data as unknown as Post[]);
+      }
+    } else {
+      setPosts([]);
+    }
+
+    if (sansthaRes.error) {
+      console.error('Sansthas fetch error:', sansthaRes.error);
+    }
     const createdList: Sanstha[] = sansthaRes.data ?? [];
     const roleMap: Record<string, string> = {};
     for (const s of createdList) roleMap[s.id] = 'Owner / Admin';
@@ -162,7 +182,7 @@ export default function ProfileScreen({
     setMySansthas(allSansthas);
     setSansthaRoles(roleMap);
     setLoading(false);
-  }, [session, targetId]);
+  }, [session, targetId, onToast]);
 
   useEffect(() => {
     void load();
