@@ -1,6 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import { CornerDownRight, Loader2, Send } from 'lucide-react';
-import { addCommentOrReply, type CommentNode } from '@/lib/activity';
+import { supabase } from '@/lib/supabase';
+
+export interface CommentNode {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  parent_id: string | null;
+  created_at: string;
+  replies: CommentNode[];
+  profiles?: {
+    id: string;
+    username?: string | null;
+    display_name?: string | null;
+    avatar_color?: string | null;
+    avatar_url?: string | null;
+  } | null;
+}
 
 interface CommentThreadProps {
   postId: string;
@@ -29,14 +46,19 @@ export default function CommentThread({
       onToast('Please sign in to reply');
       return;
     }
+    const clean = replyText.trim();
+    if (!clean || submitting) return;
+
     setSubmitting(true);
     try {
-      await addCommentOrReply({
-        postId,
-        userId: currentUserId,
-        body: replyText,
-        parentId,
+      const { error } = await supabase.from('comments').insert({
+        post_id: postId,
+        user_id: currentUserId,
+        body: clean,
+        parent_id: parentId,
       });
+      if (error) throw error;
+
       setReplyText('');
       setReplyToId(null);
       await onCreated();
@@ -52,12 +74,17 @@ export default function CommentThread({
     <div className={depth > 0 ? 'ml-4 pl-3 border-l border-slate-200 space-y-2.5' : 'space-y-3'}>
       {nodes.map((node) => {
         const isReplying = replyToId === node.id;
+        const label =
+          node.profiles?.display_name ||
+          node.profiles?.username ||
+          `@${node.user_id.slice(0, 8)}`;
+
         return (
           <div key={node.id} className="space-y-1.5">
             <div className="rounded-xl bg-slate-50 px-3 py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-teal-900 notranslate">
-                  @{node.user_id.slice(0, 8)}
+                  {label}
                 </span>
                 <span className="text-[10px] text-slate-400">
                   {new Date(node.created_at).toLocaleTimeString([], {
