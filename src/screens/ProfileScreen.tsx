@@ -29,6 +29,7 @@ interface ProfileScreenProps {
   viewingUserId: string | null;
   onToast: (msg: string) => void;
   onDeleted?: () => void;
+  onOpenProfile?: (userId: string) => void;
 }
 type ProfileTab = 'posts' | 'saved' | 'family' | 'communities' | 'capsules' | 'scheduled';
 type ProfileExtended = ProfileType & {
@@ -38,7 +39,11 @@ type ProfileExtended = ProfileType & {
   dm_community_enabled?: boolean;
 };
 
-export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenProps) {
+export default function ProfileScreen({
+  viewingUserId,
+  onToast,
+  onOpenProfile,
+}: ProfileScreenProps) {
   const { session, profile: myProfile, refreshProfile, signOut } = useAuth();
   const { t } = useI18n();
   const { buzurg, setBuzurg } = useBuzurg();
@@ -76,6 +81,9 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [reportingUser, setReportingUser] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [followModal, setFollowModal] = useState<'followers' | 'following' | null>(null);
+  const [followUsers, setFollowUsers] = useState<ProfileExtended[]>([]);
+  const [followListLoading, setFollowListLoading] = useState(false);
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const coverFileRef = useRef<HTMLInputElement>(null);
   const loadSeqRef = useRef(0);
@@ -90,6 +98,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
     setShowUserMenu(false);
     setConfirmDelete(false);
     setConfirmLogout(false);
+    setFollowModal(null);
     setOpenPost(null);
     setTab('posts');
     setPosts([]);
@@ -108,7 +117,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       supabase
         .from('posts')
         .select(
-          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code, post_likes(user_id), comments(count)'
+          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)'
         )
         .eq('user_id', targetId)
         .order('created_at', { ascending: false }),
@@ -161,6 +170,42 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
   }, [load]);
 
   useEffect(() => {
+    if (!followModal || !targetId) return;
+    let cancelled = false;
+    setFollowListLoading(true);
+    (async () => {
+      try {
+        const rowsRes =
+          followModal === 'followers'
+            ? await supabase.from('follows').select('follower_id').eq('following_id', targetId)
+            : await supabase.from('follows').select('following_id').eq('follower_id', targetId);
+        const ids = (rowsRes.data ?? [])
+          .map((r: Record<string, string>) =>
+            followModal === 'followers' ? r.follower_id : r.following_id
+          )
+          .filter(Boolean);
+        if (!ids.length || cancelled) {
+          if (!cancelled) setFollowUsers([]);
+          return;
+        }
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_color, avatar_url, city')
+          .in('id', ids);
+        if (!cancelled) {
+          const pmap = new Map((profs ?? []).map((p) => [p.id, p as ProfileExtended]));
+          setFollowUsers(ids.map((id) => pmap.get(id)).filter((p): p is ProfileExtended => !!p));
+        }
+      } finally {
+        if (!cancelled) setFollowListLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [followModal, targetId]);
+
+  useEffect(() => {
     setDisplayName(profile?.display_name ?? '');
     setBio(profile?.bio ?? '');
     setCity(profile?.city ?? '');
@@ -192,7 +237,7 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       const { data } = await supabase
         .from('posts')
         .select(
-          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, unlock_at, scheduled_at, family_id, is_notice, event_code, post_likes(user_id), comments(count)'
+          'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)'
         )
         .in('id', [...ids])
         .limit(100);
@@ -400,14 +445,22 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
               <p className="text-lg font-bold text-teal-900">{posts.length}</p>
               <p className="text-[11px] text-slate-500">{t('posts')}</p>
             </div>
-            <div>
+            <button
+              type="button"
+              onClick={() => setFollowModal('followers')}
+              className="rounded-lg hover:bg-slate-50 transition"
+            >
               <p className="text-lg font-bold text-teal-900">{counts.followers}</p>
               <p className="text-[11px] text-slate-500">{t('followers')}</p>
-            </div>
-            <div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFollowModal('following')}
+              className="rounded-lg hover:bg-slate-50 transition"
+            >
               <p className="text-lg font-bold text-teal-900">{counts.following}</p>
               <p className="text-[11px] text-slate-500">{t('following')}</p>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -553,131 +606,131 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
                               setShowUserMenu(false);
                               if (isBlocked) {
                                 unblock(targetId);
-                                 onToast(t('unblockedToast'));
-                            } else {
-                              block(targetId);
-                              onToast(t('blockedToast'));
-                            }
-                          }}
-                          className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
-                        >
-                          <Ban className="w-4 h-4" />
-                          {isBlocked ? t('unblockUser') : t('blockUser')}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={handleSave} className="mt-4 space-y-3">
-          <input
-            type="text"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={t('displayName')}
-            maxLength={40}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-          />
-          <textarea
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            placeholder={t('aboutYou')}
-            rows={2}
-            maxLength={160}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none resize-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-          />
-          <input
-            type="text"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder={t('yourCityProfile')}
-            maxLength={60}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-          />
-
-          <div className="pt-2 space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-              Privacy & DM Toggles
-            </p>
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-              <span>Private profile</span>
-              <input
-                type="checkbox"
-                checked={isPrivate}
-                onChange={(e) => setIsPrivate(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-              <span>Profile DM</span>
-              <input
-                type="checkbox"
-                checked={dmProfileEnabled}
-                onChange={(e) => setDmProfileEnabled(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-              <span>Family DM</span>
-              <input
-                type="checkbox"
-                checked={dmFamilyEnabled}
-                onChange={(e) => setDmFamilyEnabled(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-              <span>Communities DM</span>
-              <input
-                type="checkbox"
-                checked={dmCommunityEnabled}
-                onChange={(e) => setDmCommunityEnabled(e.target.checked)}
-                className="h-4 w-4 accent-teal-700"
-              />
-            </label>
-          </div>
-
-          <div className="pt-2">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
-              {t('socialLinks')}
-            </p>
-            <div className="space-y-2">
-              {SOCIAL_FIELDS.map((f) => (
-                <div key={f.key} className="flex items-center gap-2">
-                  <span className="w-20 shrink-0 text-xs font-semibold text-slate-500">
-                    {f.label}
-                  </span>
-                  <input
-                    type="text"
-                    value={links[f.key] ?? ''}
-                    onChange={(e) => setLinks((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                    placeholder={f.placeholder}
-                    maxLength={120}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
-                  />
-                </div>
-              ))}
+                                onToast(t('unblockedToast'));
+                              } else {
+                                block(targetId);
+                                onToast(t('blockedToast'));
+                              }
+                            }}
+                            className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                          >
+                            <Ban className="w-4 h-4" />
+                            {isBlocked ? t('unblockUser') : t('blockUser')}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
+        ) : (
+          <form onSubmit={handleSave} className="mt-4 space-y-3">
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder={t('displayName')}
+              maxLength={40}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+            />
+            <textarea
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder={t('aboutYou')}
+              rows={2}
+              maxLength={160}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none resize-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+            />
+            <input
+              type="text"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder={t('yourCityProfile')}
+              maxLength={60}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+            />
 
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 py-2 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition hover:bg-teal-800 disabled:opacity-60"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-              {t('save')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-             className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
-              > 
+            <div className="pt-2 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                Privacy & DM Toggles
+              </p>
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <span>Private profile</span>
+                <input
+                  type="checkbox"
+                  checked={isPrivate}
+                  onChange={(e) => setIsPrivate(e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <span>Profile DM</span>
+                <input
+                  type="checkbox"
+                  checked={dmProfileEnabled}
+                  onChange={(e) => setDmProfileEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <span>Family DM</span>
+                <input
+                  type="checkbox"
+                  checked={dmFamilyEnabled}
+                  onChange={(e) => setDmFamilyEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <span>Communities DM</span>
+                <input
+                  type="checkbox"
+                  checked={dmCommunityEnabled}
+                  onChange={(e) => setDmCommunityEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+              </label>
+            </div>
+
+            <div className="pt-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">
+                {t('socialLinks')}
+              </p>
+              <div className="space-y-2">
+                {SOCIAL_FIELDS.map((f) => (
+                  <div key={f.key} className="flex items-center gap-2">
+                    <span className="w-20 shrink-0 text-xs font-semibold text-slate-500">
+                      {f.label}
+                    </span>
+                    <input
+                      type="text"
+                      value={links[f.key] ?? ''}
+                      onChange={(e) => setLinks((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                      placeholder={f.placeholder}
+                      maxLength={120}
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 py-2 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition hover:bg-teal-800 disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                {t('save')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition flex items-center gap-1.5"
+              >
                 <X className="w-4 h-4" />
                 {t('cancel')}
               </button>
@@ -758,12 +811,13 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       </div>
 
       <div className="border-t border-slate-100 mt-2">
-        <div className="flex border-b border-slate-100 px-2 overflow-x-auto scrollbar-hide">
+        <div className="flex border-b border-slate-100 px-2 overflow-x-auto no-scrollbar notranslate">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
+              type="button"
               onClick={() => setTab(key)}
-              className={`flex-1 min-w-fit flex items-center justify-center gap-1.5 px-3 py-3 text-[11px] font-semibold uppercase tracking-wide border-b-2 transition whitespace-nowrap ${
+              className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 px-3 py-3 text-[11px] font-semibold uppercase tracking-wide border-b-2 transition ${
                 tab === key
                   ? 'border-teal-700 text-teal-900'
                   : 'border-transparent text-slate-400 hover:text-slate-600'
@@ -1047,6 +1101,65 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
           ))}
       </div>
 
+      {followModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setFollowModal(null)}
+        >
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl p-4 shadow-xl max-h-[75vh] overflow-y-auto animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
+              <h3 className="text-sm font-bold text-teal-900 capitalize">{followModal}</h3>
+              <button
+                type="button"
+                onClick={() => setFollowModal(null)}
+                className="p-1 rounded-full text-slate-400 hover:bg-slate-100"
+                aria-label={t('close')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {followListLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-5 h-5 text-teal-600 animate-spin" />
+              </div>
+            ) : followUsers.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">No users here yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {followUsers.map((u) => (
+                  <li key={u.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFollowModal(null);
+                        onOpenProfile?.(u.id);
+                      }}
+                      className="w-full py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 px-1 rounded-lg"
+                    >
+                      <Avatar
+                        name={u.username}
+                        color={u.avatar_color}
+                        size="sm"
+                        imgUrl={u.avatar_url}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-teal-900 truncate notranslate">
+                          {u.display_name || u.username}
+                        </p>
+                        <p className="text-xs text-slate-400 truncate notranslate">@{u.username}</p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
       {openPost && (
         <PostModal
           post={openPost}
@@ -1090,76 +1203,74 @@ export default function ProfileScreen({ viewingUserId, onToast }: ProfileScreenP
       {confirmLogout && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setConfirmLogout(false
-                                          )}
-        onClick={() => setConfirmLogout(false)}
-      >
-        <div
-          className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
-          onClick={(e) => e.stopPropagation()}
+          onClick={() => setConfirmLogout(false)}
         >
-          <h3 className="text-base font-bold text-teal-900">Log out of SnapManch?</h3>
-          <p className="text-sm text-slate-600 mt-1.5">You can sign back in anytime.</p>
-          <div className="flex gap-2 mt-5">
-            <button
-              onClick={() => {
-                setConfirmLogout(false);
-                void signOut();
-              }}
-              className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition"
-            >
-              {t('logOut')}
-            </button>
-            <button
-              onClick={() => setConfirmLogout(false)}
-              className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition"
-            >
-              {t('cancel')}
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
-
-    {confirmDelete && (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        onClick={() => setConfirmDelete(false)}
-      >
-        <div
-          className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5 text-red-600" />
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-teal-900">Log out of SnapManch?</h3>
+            <p className="text-sm text-slate-600 mt-1.5">You can sign back in anytime.</p>
+            <div className="flex gap-2 mt-5">
+              <button
+                onClick={() => {
+                  setConfirmLogout(false);
+                  void signOut();
+                }}
+                className="flex-1 rounded-lg bg-amber-600 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition"
+              >
+                {t('logOut')}
+              </button>
+              <button
+                onClick={() => setConfirmLogout(false)}
+                className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition"
+              >
+                {t('cancel')}
+              </button>
             </div>
-            <h3 className="text-base font-bold text-teal-900">Delete your account?</h3>
-          </div>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Are you sure? This will permanently delete your profile, posts, stories, and communities. This cannot be
-            undone.
-          </p>
-          <div className="flex gap-2 mt-5">
-            <button
-              onClick={handleDeleteAccount}
-              disabled={deleting}
-              className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
-            >
-              {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {deleting ? 'Deleting…' : 'Yes, delete everything'}
-            </button>
-            <button
-              onClick={() => setConfirmDelete(false)}
-              disabled={deleting}
-              className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
-            >
-              Cancel
-            </button>
           </div>
         </div>
-      </div>
-    )}
-  </div>
-);
+      )}
+
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setConfirmDelete(false)}
+        >
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl p-6 animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              </div>
+              <h3 className="text-base font-bold text-teal-900">Delete your account?</h3>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Are you sure? This will permanently delete your profile, posts, stories, and communities. This cannot be
+              undone.
+            </p>
+            <div className="flex gap-2 mt-5">
+              <button
+                onClick={handleDeleteAccount}
+                disabled={deleting}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {deleting ? 'Deleting…' : 'Yes, delete everything'}
+              </button>
+              <button
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
