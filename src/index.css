@@ -86,7 +86,7 @@ body,
 }
 
 @media (max-width: 640px) {
-  .grid:not(.grid-cols-3) {
+  .grid:not(.grid-cols-3):not(.grid-cols-2) {
     grid-template-columns: 1fr !important;
   }
   img,
@@ -121,12 +121,22 @@ html.buzurg .buzurg-voice {
   display: none;
 }
 
-/* Google Translate: hide intrusive banner/tooltip, keep layout stable */
+/* Google Translate: compact mobile header + hide intrusive banner/tooltip */
 body {
   top: 0 !important;
 }
 .goog-te-banner-frame,
-.goog-te-balloon-frame {
+.goog-te-balloon-frame,
+.goog-logo-link,
+.skiptranslate > iframe.goog-te-banner-frame {
+  display: none !important;
+}
+.goog-te-gadget {
+  font-size: 0 !important;
+  line-height: 1 !important;
+}
+.goog-te-gadget > span,
+.goog-te-gadget span {
   display: none !important;
 }
 .goog-tooltip:hover .goog-tooltip,
@@ -134,13 +144,16 @@ body {
   background-color: transparent !important;
   box-shadow: none !important;
 }
+.goog-te-gadget .goog-te-combo,
 #google-translate-holder .goog-te-combo {
-  max-width: 150px;
-  font-size: 11px;
+  max-width: 124px;
+  font-size: 11px !important;
   font-weight: 700;
   color: #115e59;
-  background: transparent;
-  border: none;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  padding: 4px 8px;
   outline: none;
   cursor: pointer;
 }
@@ -157,7 +170,8 @@ html[dir='rtl'] .rtl-flip {
 html.dark body {
   background-color: #0b1220;
 }
-html.dark .bg-white {
+html.dark .bg-white,
+html.dark .bg-white\/80 {
   background-color: #111a2c !important;
 }
 html.dark .bg-\[\#F8FAFC\] {
@@ -169,13 +183,17 @@ html.dark .bg-slate-100 {
 }
 html.dark .bg-teal-50,
 html.dark .bg-teal-50\/50,
-html.dark .bg-amber-50 {
+html.dark .bg-amber-50,
+html.dark .bg-emerald-50,
+html.dark .bg-orange-50 {
   background-color: #16233a !important;
 }
+html.dark .text-teal-950,
 html.dark .text-teal-900,
 html.dark .text-teal-800 {
   color: #e2f5f3 !important;
 }
+html.dark .text-slate-900,
 html.dark .text-slate-700,
 html.dark .text-slate-600 {
   color: #c3cede !important;
@@ -187,7 +205,11 @@ html.dark .text-slate-400 {
   color: #7c8aa5 !important;
 }
 html.dark .border-slate-100,
-html.dark .border-slate-200 {
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-teal-200,
+html.dark .border-amber-200 {
   border-color: #24304a !important;
 }
 html.dark .bg-gradient-to-br.from-white {
