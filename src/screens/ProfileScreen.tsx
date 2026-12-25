@@ -54,7 +54,7 @@ export default function ProfileScreen({
   const { blocked, muted, block, unblock, mute, unmute } = useBlockedUsers();
   const currentUserId = session?.user.id ?? '';
   const targetId = viewingUserId ?? currentUserId;
-  const isMe = targetId === currentUserId;
+  const isMe = Boolean(currentUserId) && targetId === currentUserId;
 
   const [profile, setProfile] = useState<ProfileExtended | null>(
     isMe ? (myProfile as ProfileExtended | null) : null
@@ -106,7 +106,7 @@ export default function ProfileScreen({
     setPosts([]);
     setMySansthas([]);
     setSansthaRoles({});
-    if (isMe && myProfile) setProfile(myProfile as ProfileExtended);
+    setProfile(isMe ? (myProfile as ProfileExtended | null) : null);
     if (!isMe) setSavedPosts(null);
   }, [targetId, isMe, myProfile]);
 
@@ -256,7 +256,7 @@ export default function ProfileScreen({
     (async () => {
       const ids = await mySavedPostIds();
       if (!ids.size || cancelled) {
-        setSavedPosts([]);
+        if (!cancelled) setSavedPosts([]);
         return;
       }
       const { data, error } = await supabase
@@ -288,6 +288,7 @@ export default function ProfileScreen({
   }, [isMe, savedPosts]);
 
   async function uploadProfileImage(file: File, kind: 'avatar' | 'cover') {
+    if (!currentUserId) return;
     setUploadingMedia(true);
     try {
       const compressed = await compressImage(file);
@@ -314,6 +315,7 @@ export default function ProfileScreen({
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    if (!currentUserId) return;
     setSaving(true);
     const { error } = await supabase
       .from('profiles')
@@ -359,8 +361,36 @@ export default function ProfileScreen({
 
   async function handleShareInvite() {
     const name = profile?.display_name || profile?.username || 'Your friend';
-    const message = `${name} invites you to SnapManch — share moments and grow your community. Join: ${window.location.origin}/?ref=${profile?.username ?? ''}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+    const ref = encodeURIComponent(profile?.username ?? '');
+    const origin = window.location.origin.replace('://www.', '://');
+    const inviteUrl = ref ? `${origin}/?ref=${ref}` : origin;
+    const message = `${name} invites you to SnapManch — share moments and grow your community. Join: ${inviteUrl}`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'SnapManch Invite',
+          text: `${name} invites you to SnapManch — share moments and grow your community.`,
+          url: inviteUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(message);
+      onToast('Invite link copied');
+    } catch {
+      // ignore clipboard error
+    }
+
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   }
 
   async function handleToggleSave(postId: string, saved: boolean) {
@@ -407,7 +437,7 @@ export default function ProfileScreen({
   ];
 
   return (
-    <div className="pb-20 snapmanch-shell">
+    <div className="pb-20 snapmanch-shell overflow-x-hidden">
       <div className="relative h-32 bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800 overflow-hidden">
         {profile?.cover_url && (
           <img src={profile.cover_url} alt="Cover" className="w-full h-full object-cover" />
@@ -420,10 +450,11 @@ export default function ProfileScreen({
               accept="image/*"
               className="hidden"
               onChange={(e) =>
-                e.target.files?.[0] && uploadProfileImage(e.target.files[0], 'cover')
+                e.target.files?.[0] && void uploadProfileImage(e.target.files[0], 'cover')
               }
             />
             <button
+              type="button"
               onClick={() => coverFileRef.current?.click()}
               disabled={uploadingMedia}
               aria-label={t('coverPhoto')}
@@ -440,7 +471,7 @@ export default function ProfileScreen({
       </div>
 
       <div className="px-4 pb-2">
-        <div className="flex items-end gap-4 -mt-9">
+        <div className="flex items-end gap-3 -mt-9 min-w-0">
           <div className="relative shrink-0">
             <Avatar
               name={profile?.username ?? '?'}
@@ -457,10 +488,11 @@ export default function ProfileScreen({
                   accept="image/*"
                   className="hidden"
                   onChange={(e) =>
-                    e.target.files?.[0] && uploadProfileImage(e.target.files[0], 'avatar')
+                    e.target.files?.[0] && void uploadProfileImage(e.target.files[0], 'avatar')
                   }
                 />
                 <button
+                  type="button"
                   onClick={() => avatarFileRef.current?.click()}
                   disabled={uploadingMedia}
                   aria-label={t('profilePhoto')}
@@ -475,26 +507,26 @@ export default function ProfileScreen({
               </>
             )}
           </div>
-          <div className="flex-1 grid grid-cols-3 gap-2 text-center pb-1 snapmanch-profile-stats">
-            <div>
-              <p className="text-lg font-bold text-teal-900">{posts.length}</p>
-              <p className="text-[11px] text-slate-500">{t('posts')}</p>
+          <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 text-center pb-1 snapmanch-profile-stats">
+            <div className="min-w-0">
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{posts.length}</p>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('posts')}</p>
             </div>
             <button
               type="button"
               onClick={() => setFollowModal('followers')}
-              className="rounded-lg hover:bg-slate-50 transition"
+              className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-lg font-bold text-teal-900">{counts.followers}</p>
-              <p className="text-[11px] text-slate-500">{t('followers')}</p>
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{counts.followers}</p>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('followers')}</p>
             </button>
             <button
               type="button"
               onClick={() => setFollowModal('following')}
-              className="rounded-lg hover:bg-slate-50 transition"
+              className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-lg font-bold text-teal-900">{counts.following}</p>
-              <p className="text-[11px] text-slate-500">{t('following')}</p>
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{counts.following}</p>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('following')}</p>
             </button>
           </div>
         </div>
@@ -517,6 +549,7 @@ export default function ProfileScreen({
               </div>
               {isMe && profile?.unique_id && (
                 <button
+                  type="button"
                   onClick={() => setShowIdCard(true)}
                   className="shrink-0 flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-mono font-bold text-amber-700 hover:bg-amber-100 transition"
                   title={t('idCard')}
@@ -536,26 +569,29 @@ export default function ProfileScreen({
               <p className="text-sm text-slate-700 mt-2 leading-relaxed">{profile.bio}</p>
             )}
             <SocialLinksRow links={profile ?? {}} className="mt-2.5" />
-            <div className="flex gap-2 mt-4">
+            <div className="flex items-center gap-2 mt-4 min-w-0">
               {isMe ? (
                 <>
                   <button
+                    type="button"
                     onClick={() => setEditing(true)}
-                    className="flex-1 rounded-lg bg-slate-100 py-2 text-sm font-semibold text-teal-900 hover:bg-slate-200 transition"
+                    className="flex-1 min-w-0 rounded-lg bg-slate-100 px-2.5 py-2 text-xs sm:text-sm font-semibold text-teal-900 hover:bg-slate-200 transition truncate"
                   >
                     {t('editProfile')}
                   </button>
                   <button
-                    onClick={handleShareInvite}
-                    className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition flex items-center gap-1.5"
+                    type="button"
+                    onClick={() => void handleShareInvite()}
+                    className="flex-1 min-w-0 rounded-lg bg-slate-100 px-2.5 py-2 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition flex items-center justify-center gap-1.5 truncate"
                   >
-                    <Share2 className="w-4 h-4" />
-                    {t('shareInvite')}
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{t('shareInvite')}</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => setConfirmLogout(true)}
                     aria-label={t('logOut')}
-                    className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-50 transition flex items-center gap-1.5"
+                    className="shrink-0 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-50 transition flex items-center justify-center"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
@@ -563,9 +599,10 @@ export default function ProfileScreen({
               ) : (
                 <>
                   <button
+                    type="button"
                     onClick={() => void toggleFollow()}
                     disabled={followBusy}
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
+                    className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
                       following
                         ? 'bg-slate-100 text-teal-900 hover:bg-slate-200'
                         : 'bg-teal-700 text-white shadow-md shadow-teal-700/25 hover:bg-teal-800'
@@ -578,7 +615,7 @@ export default function ProfileScreen({
                     ) : (
                       <UserPlus className="w-4 h-4" />
                     )}
-                    {following ? t('followingBtn') : t('follow')}
+                    <span className="truncate">{following ? t('followingBtn') : t('follow')}</span>
                   </button>
                   <button
                     type="button"
@@ -589,7 +626,7 @@ export default function ProfileScreen({
                           : 'Direct messages are off for this profile.'
                       )
                     }
-                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition flex items-center gap-1 ${
+                    className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition flex items-center gap-1 ${
                       profileDmOn
                         ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'
                         : 'bg-slate-100 text-slate-500'
@@ -598,8 +635,9 @@ export default function ProfileScreen({
                     <MessageSquare className="w-4 h-4" />
                     {profileDmOn ? 'DM' : 'DM Off'}
                   </button>
-                  <div className="relative">
+                  <div className="relative shrink-0">
                     <button
+                      type="button"
                       onClick={() => setShowUserMenu((v) => !v)}
                       aria-label="More actions"
                       className="rounded-lg bg-slate-100 px-3 py-2 text-slate-600 hover:bg-slate-200 transition"
@@ -611,6 +649,7 @@ export default function ProfileScreen({
                         <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
                         <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl bg-white border border-slate-200 shadow-lg py-1 animate-fade-in">
                           <button
+                            type="button"
                             onClick={() => {
                               setShowUserMenu(false);
                               setReportingUser(true);
@@ -621,6 +660,7 @@ export default function ProfileScreen({
                             {t('report')}
                           </button>
                           <button
+                            type="button"
                             onClick={() => {
                               setShowUserMenu(false);
                               if (isMuted) {
@@ -637,6 +677,7 @@ export default function ProfileScreen({
                             {isMuted ? t('unmuteUser') : t('muteUser')}
                           </button>
                           <button
+                            type="button"
                             onClick={() => {
                               setShowUserMenu(false);
                               if (isBlocked) {
@@ -661,7 +702,7 @@ export default function ProfileScreen({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSave} className="mt-4 space-y-3">
+          <form onSubmit={(e) => void handleSave(e)} className="mt-4 space-y-3">
             <input
               type="text"
               value={displayName}
@@ -846,7 +887,7 @@ export default function ProfileScreen({
       </div>
 
       <div className="border-t border-slate-100 mt-2">
-        <div className="flex border-b border-slate-100 px-2 overflow-x-auto scroll-smooth snapmanch-tabs-scroll notranslate">
+        <div className="flex border-b border-slate-100 px-2 overflow-x-auto scroll-smooth snapmanch-tabs-scroll no-scrollbar notranslate">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
@@ -882,6 +923,7 @@ export default function ProfileScreen({
                 return (
                   <button
                     key={p.id}
+                    type="button"
                     onClick={() => setOpenPost(p)}
                     className="relative aspect-square bg-slate-100 group overflow-hidden text-left"
                     aria-label="Open post"
@@ -941,6 +983,7 @@ export default function ProfileScreen({
               {savedPosts.map((p) => (
                 <li key={p.id}>
                   <button
+                    type="button"
                     onClick={() => setOpenPost(p)}
                     className="relative aspect-square bg-slate-100 overflow-hidden w-full text-left"
                     aria-label="Open saved post"
@@ -1053,7 +1096,8 @@ export default function ProfileScreen({
                     </p>
                   </div>
                   <button
-                    onClick={() => deleteScheduledPost(p.id)}
+                    type="button"
+                    onClick={() => void deleteScheduledPost(p.id)}
                     aria-label={t('removeMember')}
                     className="p-2 rounded-full text-red-500 hover:bg-red-50 transition"
                   >
@@ -1082,6 +1126,7 @@ export default function ProfileScreen({
                 return (
                   <li key={p.id}>
                     <button
+                      type="button"
                       onClick={() => setOpenPost(p)}
                       className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 transition"
                     >
@@ -1200,7 +1245,7 @@ export default function ProfileScreen({
           post={openPost}
           currentUserId={currentUserId}
           saved={savedIds.has(openPost.id)}
-          onToggleSave={handleToggleSave}
+          onToggleSave={(postId, saved) => void handleToggleSave(postId, saved)}
           onClose={() => setOpenPost(null)}
           onDeleted={(postId) => {
             setOpenPost(null);
@@ -1248,6 +1293,7 @@ export default function ProfileScreen({
             <p className="text-sm text-slate-600 mt-1.5">You can sign back in anytime.</p>
             <div className="flex gap-2 mt-5">
               <button
+                type="button"
                 onClick={() => {
                   setConfirmLogout(false);
                   void signOut();
@@ -1257,6 +1303,7 @@ export default function ProfileScreen({
                 {t('logOut')}
               </button>
               <button
+                type="button"
                 onClick={() => setConfirmLogout(false)}
                 className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition"
               >
@@ -1288,7 +1335,8 @@ export default function ProfileScreen({
             </p>
             <div className="flex gap-2 mt-5">
               <button
-                onClick={handleDeleteAccount}
+                type="button"
+                onClick={() => void handleDeleteAccount()}
                 disabled={deleting}
                 className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
               >
@@ -1296,6 +1344,7 @@ export default function ProfileScreen({
                 {deleting ? 'Deleting…' : 'Yes, delete everything'}
               </button>
               <button
+                type="button"
                 onClick={() => setConfirmDelete(false)}
                 disabled={deleting}
                 className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition disabled:opacity-60"
