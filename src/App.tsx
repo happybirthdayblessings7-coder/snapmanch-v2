@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Home, Plus, User, Camera, Heart, LifeBuoy, Mic, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -12,10 +12,23 @@ import HomeFeed from '@/screens/HomeFeed';
 import CreatePostScreen from '@/screens/CreatePostScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 import LocalHelpScreen from '@/screens/LocalHelpScreen';
+import LegalPage from '@/screens/LegalPage';
 import Logo from '@/components/Logo';
 import type { Sanstha } from '@/lib/types';
 
 type Tab = 'home' | 'help' | 'profile';
+type LegalSection = 'privacy' | 'terms' | 'about' | 'contact' | 'help';
+
+function getLegalRouteFromPath(): LegalSection | null {
+  if (typeof window === 'undefined') return null;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/privacy' || path === '/privacy-policy') return 'privacy';
+  if (path === '/terms' || path === '/terms-of-service') return 'terms';
+  if (path === '/about') return 'about';
+  if (path === '/contact') return 'contact';
+  if (path === '/help') return 'help';
+  return null;
+}
 
 function Shell() {
   const { session, loading } = useAuth();
@@ -28,6 +41,8 @@ function Shell() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [legalRoute, setLegalRoute] = useState<LegalSection | null>(() => getLegalRouteFromPath());
+  const toastTimerRef = useRef<number | null>(null);
 
   const currentUserId = session?.user?.id ?? null;
   const { notifications, loading: loadingNotifs, unreadCount, markAllRead } =
@@ -35,16 +50,32 @@ function Shell() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setLegalRoute(getLegalRouteFromPath());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const loadSansthas = useCallback(async () => {
-    const { data } = await supabase.from('sansthas').select('*').order('created_at', { ascending: true });
+    const { data } = await supabase
+      .from('sansthas')
+      .select('*')
+      .order('created_at', { ascending: true });
     if (data) setSansthas(data);
   }, []);
 
   useEffect(() => {
-    if (session) loadSansthas();
+    if (session) void loadSansthas();
   }, [session, loadSansthas]);
 
   function handleSelectNotification(item: AppNotification) {
@@ -59,6 +90,53 @@ function Shell() {
     }
   }
 
+  function closeLegalPage() {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.history.replaceState({}, '', '/');
+      setLegalRoute(null);
+    }
+  }
+
+  if (legalRoute) {
+    const LegalComponent = LegalPage as unknown as (props: {
+      section?: LegalSection;
+      page?: LegalSection;
+      tab?: LegalSection;
+      onBack?: () => void;
+      onClose?: () => void;
+    }) => JSX.Element;
+
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+          <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <a href="/" className="flex items-center gap-2 shrink-0">
+              <Logo size={28} withWordmark />
+            </a>
+            <button
+              type="button"
+              onClick={closeLegalPage}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-slate-100 transition"
+            >
+              Back to SnapManch
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-6">
+          <LegalComponent
+            section={legalRoute}
+            page={legalRoute}
+            tab={legalRoute}
+            onBack={closeLegalPage}
+            onClose={closeLegalPage}
+          />
+        </main>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
@@ -70,17 +148,26 @@ function Shell() {
   if (!session) return <AuthScreen />;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative">
+    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative overflow-x-hidden">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className={`flex items-center justify-between px-4 py-3 gap-2 ${buzurg ? 'py-4' : ''}`}>
-          <Logo size={28} withWordmark />
-          <div className="flex items-center gap-3">
-            <GoogleTranslate />
+        <div
+          className={`flex items-center justify-between px-3 sm:px-4 gap-2 min-w-0 ${
+            buzurg ? 'py-4' : 'py-2.5'
+          }`}
+        >
+          <div className="min-w-0 shrink-0">
+            <Logo size={26} withWordmark />
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 snapmanch-header-actions">
+            <div className="max-w-[118px] overflow-hidden">
+              <GoogleTranslate />
+            </div>
             <button
+              type="button"
               onClick={() => setBuzurg(!buzurg)}
               aria-pressed={buzurg}
               title={t('buzurgMode')}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition border ${
+              className={`rounded-full px-2 py-1 text-[11px] font-bold transition border shrink-0 ${
                 buzurg
                   ? 'bg-amber-500 border-amber-500 text-white'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -89,18 +176,26 @@ function Shell() {
               👁 {t('buzurgMode')}
             </button>
             <button
+              type="button"
               onClick={() => setShowNotifications(true)}
               aria-label={t('notifications')}
-              className="relative p-1 rounded-full hover:bg-slate-100 transition"
+              className="relative p-1.5 rounded-full hover:bg-slate-100 transition shrink-0"
             >
-              <Bell className="w-6 h-6 text-teal-900" />
+              <Bell className="w-5 h-5 text-teal-900" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
             </button>
-            <Camera className="w-6 h-6 text-teal-900" aria-hidden />
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              aria-label={t('newPost')}
+              className="p-1.5 rounded-full hover:bg-slate-100 transition shrink-0"
+            >
+              <Camera className="w-5 h-5 text-teal-900" />
+            </button>
           </div>
         </div>
       </header>
@@ -108,6 +203,7 @@ function Shell() {
       {buzurg && (
         <div className="sticky top-[57px] z-30 bg-amber-50 border-b border-amber-200 px-4 py-3">
           <button
+            type="button"
             onClick={() => setShowCreate(true)}
             className="w-full flex items-center justify-center gap-3 rounded-2xl bg-amber-500 py-5 text-lg font-bold text-white shadow-lg shadow-amber-500/30 transition active:scale-[0.98] hover:bg-amber-600"
           >
@@ -134,7 +230,7 @@ function Shell() {
             <HomeFeed
               sansthas={sansthas}
               reloadKey={reloadKey}
-              onSansthaCreated={loadSansthas}
+              onSansthaCreated={() => void loadSansthas()}
               onCreateClick={() => setShowCreate(true)}
               onOpenProfile={(userId) => {
                 setViewingUserId(userId);
@@ -149,33 +245,68 @@ function Shell() {
           )}
 
           <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200">
-            <div className="max-w-lg mx-auto flex items-center justify-around py-2.5">
-              <button onClick={() => setTab('home')} aria-label="Home" className="p-2 active:scale-90 transition">
-                <Home className={`w-6 h-6 ${tab === 'home' ? 'text-amber-600' : 'text-teal-900'}`} />
+            <div className="max-w-lg mx-auto flex items-center justify-around py-1.5">
+              <button
+                type="button"
+                onClick={() => setTab('home')}
+                aria-label="Home"
+                className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
+              >
+                <Home
+                  className={`w-5 h-5 ${tab === 'home' ? 'text-amber-600' : 'text-teal-900'}`}
+                />
+                <span
+                  className={`text-[10px] font-semibold ${
+                    tab === 'home' ? 'text-amber-600' : 'text-slate-600'
+                  }`}
+                >
+                  Home
+                </span>
               </button>
               <button
+                type="button"
                 onClick={() => setTab('help')}
                 aria-label="Local Help"
-                className="p-2 active:scale-90 transition"
+                className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
               >
-                <LifeBuoy className={`w-6 h-6 ${tab === 'help' ? 'text-amber-600' : 'text-teal-900'}`} />
+                <LifeBuoy
+                  className={`w-5 h-5 ${tab === 'help' ? 'text-amber-600' : 'text-teal-900'}`}
+                />
+                <span
+                  className={`text-[10px] font-semibold ${
+                    tab === 'help' ? 'text-amber-600' : 'text-slate-600'
+                  }`}
+                >
+                  Help
+                </span>
               </button>
               <button
+                type="button"
                 onClick={() => setShowCreate(true)}
                 aria-label="Create post"
-                className="w-11 h-11 -mt-4 rounded-xl bg-teal-700 shadow-lg shadow-teal-700/30 flex items-center justify-center active:scale-95 transition hover:bg-teal-800"
+                className="w-11 h-11 -mt-3 rounded-xl bg-teal-700 shadow-lg shadow-teal-700/30 flex items-center justify-center active:scale-95 transition hover:bg-teal-800"
               >
                 <Plus className="w-6 h-6 text-white" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setViewingUserId(null);
                   setTab('profile');
                 }}
                 aria-label="Profile"
-                className={`p-2 active:scale-90 transition ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`}
+                className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
               >
-                <User className={`w-6 h-6 ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`} />
+                <User
+                  className={`w-5 h-5 ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`}
+                />
+                <span
+                  className={`text-[10px] font-semibold ${
+                    tab === 'profile' ? 'text-amber-600' : 'text-slate-600'
+                  }`}
+                >
+                  Profile
+                </span>
               </button>
             </div>
           </nav>
