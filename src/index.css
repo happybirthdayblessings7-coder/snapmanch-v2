@@ -122,7 +122,7 @@ html.buzurg .buzurg-voice {
   display: none;
 }
 
-/* Google Translate: compact "Lang" pill + banner/shift suppression */
+/* Google Translate: compact pill + banner/shift suppression */
 .goog-te-banner-frame,
 .goog-te-balloon-frame,
 .goog-logo-link,
@@ -147,17 +147,17 @@ body > .skiptranslate {
 }
 .goog-te-gadget .goog-te-combo,
 #google-translate-holder .goog-te-combo {
-  width: 86px !important;
-  min-width: 86px !important;
-  max-width: 86px !important;
-  font-size: 10px !important;
+  width: auto !important;
+  min-width: 108px !important;
+  max-width: 124px !important;
+  font-size: 10.5px !important;
   font-weight: 700;
   line-height: 1.2 !important;
   color: #115e59;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
   border-radius: 9999px;
-  padding: 3px 18px 3px 22px !important;
+  padding: 3px 20px 3px 24px !important;
   outline: none;
   cursor: pointer;
 }
@@ -197,35 +197,26 @@ html[data-theme='dark'] .bg-\[\#F8FAFC\] {
 }
 html.dark [class*='bg-slate-50'],
 html[data-theme='dark'] [class*='bg-slate-50'],
-html.dark [class*='bg-slate-100'],
 html[data-theme='dark'] [class*='bg-slate-100'] {
   background-color: #1a2438 !important;
 }
 html.dark [class*='bg-teal-50'],
 html[data-theme='dark'] [class*='bg-teal-50'],
-html.dark [class*='bg-amber-50'],
 html[data-theme='dark'] [class*='bg-amber-50'],
-html.dark [class*='bg-emerald-50'],
 html[data-theme='dark'] [class*='bg-emerald-50'],
-html.dark [class*='bg-orange-50'],
 html[data-theme='dark'] [class*='bg-orange-50'] {
   background-color: #16233a !important;
 }
 html.dark [class*='text-teal-950'],
 html[data-theme='dark'] [class*='text-teal-950'],
-html.dark [class*='text-teal-900'],
 html[data-theme='dark'] [class*='text-teal-900'],
-html.dark [class*='text-teal-800'],
 html[data-theme='dark'] [class*='text-teal-800'] {
   color: #e2f5f3 !important;
 }
 html.dark [class*='text-slate-900'],
 html[data-theme='dark'] [class*='text-slate-900'],
-html.dark [class*='text-slate-800'],
 html[data-theme='dark'] [class*='text-slate-800'],
-html.dark [class*='text-slate-700'],
 html[data-theme='dark'] [class*='text-slate-700'],
-html.dark [class*='text-slate-600'],
 html[data-theme='dark'] [class*='text-slate-600'] {
   color: #c3cede !important;
 }
@@ -241,7 +232,7 @@ html.dark input,
 html.dark textarea,
 html.dark select,
 html[data-theme='dark'] input,
-html.dark textarea,
+html[data-theme='dark'] textarea,
 html[data-theme='dark'] select {
   background-color: #121c30 !important;
   color: #e2e8f0 !important;
@@ -250,14 +241,12 @@ html[data-theme='dark'] select {
 html.dark input::placeholder,
 html.dark textarea::placeholder,
 html[data-theme='dark'] input::placeholder,
-html.dark textarea::placeholder {
+html[data-theme='dark'] textarea::placeholder {
   color: #7c8aa5 !important;
 }
 html.dark [class*='border-slate-'],
 html[data-theme='dark'] [class*='border-slate-'],
-html.dark [class*='border-teal-'],
 html[data-theme='dark'] [class*='border-teal-'],
-html.dark [class*='border-amber-'],
 html[data-theme='dark'] [class*='border-amber-'] {
   border-color: #24304a !important;
 }
@@ -267,9 +256,7 @@ html[data-theme='dark'] .bg-gradient-to-br.from-white {
 }
 html.dark .hover\:bg-slate-100:hover,
 html[data-theme='dark'] .hover\:bg-slate-100:hover,
-html.dark .hover\:bg-slate-50:hover,
 html[data-theme='dark'] .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-slate-200:hover,
 html[data-theme='dark'] .hover\:bg-slate-200:hover {
   background-color: #24304a !important;
 }
@@ -277,6 +264,9 @@ html.dark .goog-te-gadget .goog-te-combo,
 html.dark #google-translate-holder .goog-te-combo,
 html[data-theme='dark'] .goog-te-gadget .goog-te-combo,
 html[data-theme='dark'] #google-translate-holder .goog-te-combo {
+  width: auto !important;
+  min-width: 108px !important;
+  max-width: 124px !important;
   background-color: #121c30 !important;
   color: #e2f5f3 !important;
   border-color: #2b3a58 !important;
@@ -354,6 +344,7 @@ html[data-theme='dark'] #google-translate-holder .goog-te-combo {
   width: 0;
   height: 0;
 }
+
 .snapmanch-moods-scroll {
   overflow-y: scroll;
   scrollbar-gutter: stable;
