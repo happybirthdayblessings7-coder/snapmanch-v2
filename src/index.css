@@ -166,24 +166,33 @@ html[dir='rtl'] .rtl-flip {
   transform: scaleX(-1);
 }
 
-/* Dark Mode: recolor common light surfaces + teal text without touching markup */
+/* Dark Mode: recolor common light surfaces + controls */
+html.dark {
+  color-scheme: dark;
+}
 html.dark body {
   background-color: #0b1220;
+  color: #e2e8f0;
 }
 html.dark .bg-white,
-html.dark .bg-white\/80 {
+html.dark .bg-white\/80,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
   background-color: #111a2c !important;
 }
 html.dark .bg-\[\#F8FAFC\] {
   background-color: #0b1220 !important;
 }
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
 html.dark .bg-slate-100 {
   background-color: #1a2438 !important;
 }
 html.dark .bg-teal-50,
 html.dark .bg-teal-50\/50,
+html.dark .bg-teal-50\/60,
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
 html.dark .bg-emerald-50,
 html.dark .bg-orange-50 {
   background-color: #16233a !important;
@@ -194,6 +203,7 @@ html.dark .text-teal-800 {
   color: #e2f5f3 !important;
 }
 html.dark .text-slate-900,
+html.dark .text-slate-800,
 html.dark .text-slate-700,
 html.dark .text-slate-600 {
   color: #c3cede !important;
@@ -202,6 +212,17 @@ html.dark .text-slate-500 {
   color: #94a3b8 !important;
 }
 html.dark .text-slate-400 {
+  color: #7c8aa5 !important;
+}
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #121c30 !important;
+  color: #e2e8f0 !important;
+  border-color: #2b3a58 !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
   color: #7c8aa5 !important;
 }
 html.dark .border-slate-100,
