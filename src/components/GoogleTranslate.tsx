@@ -90,16 +90,16 @@ export default function GoogleTranslate() {
 
   return (
     <div
-      className="notranslate relative flex items-center shrink-0 max-w-[114px]"
+      className="notranslate relative inline-flex items-center shrink-0"
       id="google-translate-holder"
       title="Language"
       translate="no"
     >
-      <Languages className="absolute left-2 w-3.5 h-3.5 text-teal-700 dark:text-teal-300 pointer-events-none z-10" />
-      <div ref={holder} className="pl-6 min-w-0" />
+      <Languages className="absolute left-2.5 w-3.5 h-3.5 text-teal-700 dark:text-teal-300 pointer-events-none z-10" />
+      <div ref={holder} className="pl-6" />
       {!ready && (
-        <span className="pl-6 pr-2 text-[11px] font-bold text-teal-800 dark:text-teal-200 whitespace-nowrap">
-          Lang
+        <span className="pl-6 pr-2.5 py-1 text-[11px] font-bold text-teal-800 dark:text-teal-200 whitespace-nowrap rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+          Language
         </span>
       )}
     </div>
