@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Home, Plus, User, Camera, Heart, LifeBuoy, Mic, Bell } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { I18nProvider, useI18n } from '@/lib/i18n';
 import { BuzurgProvider, useBuzurg } from '@/context/BuzurgContext';
 import { useNotifications, type AppNotification } from '@/lib/notifications';
@@ -122,8 +123,8 @@ function Shell() {
     }) => JSX.Element;
 
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] flex flex-col">
+        <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <a href="/" className="flex items-center gap-2 shrink-0">
               <Logo size={28} withWordmark />
@@ -131,7 +132,7 @@ function Shell() {
             <button
               type="button"
               onClick={closeLegalPage}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-teal-900 hover:bg-slate-100 transition"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-teal-900 dark:text-teal-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
             >
               Back to SnapManch
             </button>
@@ -152,7 +153,7 @@ function Shell() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] flex items-center justify-center">
         <Heart className="w-10 h-10 text-teal-700 fill-teal-700 animate-pulse" />
       </div>
     );
@@ -171,16 +172,16 @@ function Shell() {
 
     if (!isKnownAuthOrRoot) {
       return (
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-4 shadow-sm">
-            <h1 className="text-xl font-bold text-teal-950">Page nahi mila</h1>
-            <p className="text-sm text-slate-600">
+        <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] flex items-center justify-center px-4">
+          <div className="max-w-md w-full bg-white dark:bg-[#111a2c] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-sm">
+            <h1 className="text-xl font-bold text-teal-950 dark:text-teal-100">Page nahi mila</h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Yeh link SnapManch par maujood nahi hai. Homepage par jaayein ya naya account banayein.
             </p>
             <div className="flex items-center justify-center gap-3 pt-1">
               <a
                 href="/"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-slate-100 transition"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-teal-900 dark:text-teal-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
               >
                 Homepage
               </a>
@@ -206,18 +207,18 @@ function Shell() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative overflow-x-hidden">
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] max-w-lg mx-auto relative overflow-x-hidden">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div
-          className={`flex items-center justify-between px-3 sm:px-4 gap-2 min-w-0 ${
+          className={`flex items-center justify-between px-3 sm:px-4 gap-2 min-w-0 snapmanch-header ${
             buzurg ? 'py-4' : 'py-2.5'
           }`}
         >
           <div className="min-w-0 shrink-0">
             <Logo size={26} withWordmark />
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 snapmanch-header-actions">
-            <div className="max-w-[118px] overflow-hidden">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-visible snapmanch-header-actions">
+            <div className="shrink-0 overflow-visible">
               <GoogleTranslate />
             </div>
             <button
@@ -228,7 +229,7 @@ function Shell() {
               className={`rounded-full px-2 py-1 text-[11px] font-bold transition border shrink-0 ${
                 buzurg
                   ? 'bg-amber-500 border-amber-500 text-white'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
               👁 {t('buzurgMode')}
@@ -237,9 +238,9 @@ function Shell() {
               type="button"
               onClick={() => setShowNotifications(true)}
               aria-label={t('notifications')}
-              className="relative p-1.5 rounded-full hover:bg-slate-100 transition shrink-0"
+              className="relative p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
-              <Bell className="w-5 h-5 text-teal-900" />
+              <Bell className="w-5 h-5 text-teal-900 dark:text-teal-200" />
               {unreadCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
@@ -250,16 +251,16 @@ function Shell() {
               type="button"
               onClick={() => setShowCreate(true)}
               aria-label={t('newPost')}
-              className="p-1.5 rounded-full hover:bg-slate-100 transition shrink-0"
+              className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
-              <Camera className="w-5 h-5 text-teal-900" />
+              <Camera className="w-5 h-5 text-teal-900 dark:text-teal-200" />
             </button>
           </div>
         </div>
       </header>
 
       {buzurg && (
-        <div className="sticky top-[57px] z-30 bg-amber-50 border-b border-amber-200 px-4 py-3">
+        <div className="sticky top-[57px] z-30 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-3">
           <button
             type="button"
             onClick={() => setShowCreate(true)}
@@ -302,7 +303,7 @@ function Shell() {
             <ProfileScreen viewingUserId={viewingUserId} onToast={showToast} />
           )}
 
-          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200">
+          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#111a2c] border-t border-slate-200 dark:border-slate-800">
             <div className="max-w-lg mx-auto flex items-center justify-around py-1.5">
               <button
                 type="button"
@@ -311,11 +312,13 @@ function Shell() {
                 className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
               >
                 <Home
-                  className={`w-5 h-5 ${tab === 'home' ? 'text-amber-600' : 'text-teal-900'}`}
+                  className={`w-5 h-5 ${
+                    tab === 'home' ? 'text-amber-600' : 'text-teal-900 dark:text-teal-200'
+                  }`}
                 />
                 <span
                   className={`text-[10px] font-semibold ${
-                    tab === 'home' ? 'text-amber-600' : 'text-slate-600'
+                    tab === 'home' ? 'text-amber-600' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Home
@@ -328,11 +331,13 @@ function Shell() {
                 className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
               >
                 <LifeBuoy
-                  className={`w-5 h-5 ${tab === 'help' ? 'text-amber-600' : 'text-teal-900'}`}
+                  className={`w-5 h-5 ${
+                    tab === 'help' ? 'text-amber-600' : 'text-teal-900 dark:text-teal-200'
+                  }`}
                 />
                 <span
                   className={`text-[10px] font-semibold ${
-                    tab === 'help' ? 'text-amber-600' : 'text-slate-600'
+                    tab === 'help' ? 'text-amber-600' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Help
@@ -356,11 +361,13 @@ function Shell() {
                 className="flex flex-col items-center gap-0.5 px-2 py-1 active:scale-90 transition"
               >
                 <User
-                  className={`w-5 h-5 ${tab === 'profile' ? 'text-amber-600' : 'text-teal-900'}`}
+                  className={`w-5 h-5 ${
+                    tab === 'profile' ? 'text-amber-600' : 'text-teal-900 dark:text-teal-200'
+                  }`}
                 />
                 <span
                   className={`text-[10px] font-semibold ${
-                    tab === 'profile' ? 'text-amber-600' : 'text-slate-600'
+                    tab === 'profile' ? 'text-amber-600' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Profile
@@ -392,12 +399,14 @@ function Shell() {
 
 export default function App() {
   return (
-    <I18nProvider>
-      <BuzurgProvider>
-        <AuthProvider>
-          <Shell />
-        </AuthProvider>
-      </BuzurgProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <BuzurgProvider>
+          <AuthProvider>
+            <Shell />
+          </AuthProvider>
+        </BuzurgProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
