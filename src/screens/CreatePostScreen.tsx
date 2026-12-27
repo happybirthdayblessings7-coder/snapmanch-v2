@@ -19,6 +19,7 @@ import {
   Megaphone,
   CalendarDays,
   Search,
+  Tag,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -32,6 +33,14 @@ interface MoodOption {
   emoji: string;
   label: string;
 }
+
+interface UserCategoryOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const STARTER_CATEGORY_NAMES = ['Memories', 'Family', 'Travel', 'Food', 'Work'];
 
 const TOP_15_MOODS: MoodOption[] = [
   { value: 'manch_samvad', emoji: '🎙️', label: 'Manch Samvad' },
@@ -174,6 +183,15 @@ interface CreatePostScreenProps {
 
 type TabKey = 'photo' | 'text';
 
+function slugifyCategory(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
 export default function CreatePostScreen({ sansthas, onClose, onPosted }: CreatePostScreenProps) {
   const { profile } = useAuth();
   const { t, speechLang } = useI18n();
@@ -186,6 +204,8 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
   const [audience, setAudience] = useState<Audience>('public');
   const [sansthaId, setSansthaId] = useState('');
   const [familyId, setFamilyId] = useState('');
+  const [categories, setCategories] = useState<UserCategoryOption[]>([]);
+  const [categoryId, setCategoryId] = useState('');
   const [mood, setMood] = useState('');
   const [moodSearch, setMoodSearch] = useState('');
   const [showAllMoods, setShowAllMoods] = useState(false);
@@ -205,8 +225,48 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('event');
-    if (code) getEventByCode(code).then(setEvent);
+    if (code) void getEventByCode(code).then(setEvent);
   }, []);
+
+  useEffect(() => {
+    const userId = profile?.id;
+    if (!userId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('user_categories')
+        .select('id, name, slug')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true });
+      if (cancelled) return;
+      if (data && data.length > 0) {
+        setCategories(data as UserCategoryOption[]);
+        return;
+      }
+      const seedRows = STARTER_CATEGORY_NAMES.map((name) => ({
+        user_id: userId,
+        name,
+        slug: slugifyCategory(name),
+      }));
+      const { data: seeded } = await supabase
+        .from('user_categories')
+        .upsert(seedRows, { onConflict: 'user_id,slug', ignoreDuplicates: true })
+        .select('id, name, slug');
+      if (!cancelled && seeded) {
+        setCategories(seeded as UserCategoryOption[]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+      recognitionRef.current?.stop?.();
+    };
+  }, [preview]);
 
   const moodLabels: Record<string, string> = {
     celebration: t('moodCelebration'),
@@ -318,9 +378,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       setListening(false);
       setInterim('');
       const errCode = e?.error;
-      if (errCode === 'not-allowed') {
-        setError(t('micDenied'));
-      } else if (errCode === 'service-not-allowed') {
+      if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
         setError(t('micDenied'));
       } else if (errCode === 'audio-capture') {
         setError(t('micNoMic'));
@@ -360,10 +418,19 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       setError('Pick an unlock date and time for the time capsule.');
       return;
     }
+    if (capsuleOn && unlockAt && new Date(unlockAt).getTime() <= Date.now()) {
+      setError('Time capsule unlock time must be in the future.');
+      return;
+    }
     if (scheduleOn && !scheduleAt) {
       setError('Pick a date and time to schedule the post.');
       return;
     }
+    if (scheduleOn && scheduleAt && new Date(scheduleAt).getTime() <= Date.now()) {
+      setError('Scheduled time must be in the future.');
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
@@ -391,6 +458,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
         image_url: imageUrl,
         caption: text,
         sanstha_id: audience === 'community' ? sansthaId : null,
+        category_id: categoryId || null,
         visibility: audience === 'family' ? 'family' : 'public',
         family_id: audience === 'family' ? familyId : null,
         mood: mood || null,
@@ -454,6 +522,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
       <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
         <div className="h-14 flex items-center justify-between px-4">
           <button
+            type="button"
             onClick={onClose}
             disabled={busy}
             className="text-sm font-semibold text-slate-500 hover:text-teal-900 transition disabled:opacity-40"
@@ -476,6 +545,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
               <p className="text-[11px] text-amber-700 font-mono">{event.event_code}</p>
             </div>
             <button
+              type="button"
               onClick={() => setEvent(null)}
               aria-label="Remove event"
               className="p-1.5 rounded-full hover:bg-amber-100 transition"
@@ -598,6 +668,32 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             )}
           </div>
 
+          {/* Post Category (user_categories) */}
+          {categories.length > 0 && (
+            <div>
+              <label
+                htmlFor="post-category"
+                className="text-sm font-semibold text-teal-900 flex items-center gap-1.5 mb-2"
+              >
+                <Tag className="w-4 h-4 text-teal-700" />
+                Post Category (optional)
+              </label>
+              <select
+                id="post-category"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full appearance-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-teal-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 focus:bg-white transition"
+              >
+                <option value="">No category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Mood / Vibe */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -668,7 +764,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             </div>
           </div>
 
-          {/* Location tag (custom text input) */}
+          {/* Location tag */}
           <div>
             <label htmlFor="place-name" className="text-sm font-semibold text-teal-900 block mb-2">
               Location (optional)
@@ -780,7 +876,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             </div>
           )}
 
-          {/* Time capsule: datetime + quick templates */}
+          {/* Time capsule */}
           <div
             className={`rounded-2xl border p-4 ${
               capsuleOn ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'
@@ -883,7 +979,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
             )}
           </div>
 
-          {/* Official notice toggle (community admins/moderators) */}
+          {/* Official notice toggle */}
           {audience === 'community' && sansthaId && isSansthaAdmin && (
             <button
               type="button"
@@ -921,7 +1017,7 @@ export default function CreatePostScreen({ sansthas, onClose, onPosted }: Create
 
           <button
             type="button"
-            onClick={handlePostNow}
+            onClick={() => void handlePostNow()}
             disabled={!canPost}
             className="w-full flex items-center justify-center gap-2 rounded-2xl bg-teal-600 py-4 text-base font-bold text-white shadow-lg shadow-teal-600/30 transition active:scale-[0.98] hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
           >
