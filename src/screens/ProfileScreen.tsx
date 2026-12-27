@@ -661,7 +661,7 @@ export default function ProfileScreen({
 
   return (
     <div className="pb-20 snapmanch-shell overflow-x-hidden">
-      <div className="relative h-32 bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800 overflow-hidden">
+      <div className="relative h-28 bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800 overflow-hidden">
         {profile?.cover_url && (
           <img src={profile.cover_url} alt="Cover" className="w-full h-full object-cover" />
         )}
@@ -694,7 +694,7 @@ export default function ProfileScreen({
       </div>
 
       <div className="px-4 pb-2">
-        <div className="flex items-end gap-3 -mt-9 min-w-0">
+        <div className="flex items-end gap-3 -mt-7 min-w-0">
           <div className="relative shrink-0">
             <Avatar
               name={profile?.username ?? '?'}
@@ -730,9 +730,11 @@ export default function ProfileScreen({
               </>
             )}
           </div>
-          <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 text-center pb-1 snapmanch-profile-stats">
+          <div className="flex-1 min-w-0 grid grid-cols-3 gap-1 text-center pt-7 pb-1.5 px-2 rounded-xl bg-white/95 border border-slate-200/80 shadow-sm snapmanch-profile-stats">
             <div className="min-w-0">
-              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{posts.length}</p>
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums leading-tight">
+                {posts.length}
+              </p>
               <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('posts')}</p>
             </div>
             <button
@@ -740,7 +742,7 @@ export default function ProfileScreen({
               onClick={() => setFollowModal('followers')}
               className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums leading-tight">
                 {displayedFollowerCount}
               </p>
               <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('followers')}</p>
@@ -750,7 +752,7 @@ export default function ProfileScreen({
               onClick={() => setFollowModal('following')}
               className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums leading-tight">
                 {displayedFollowingCount}
               </p>
               <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('following')}</p>
@@ -1232,78 +1234,80 @@ export default function ProfileScreen({
                 {isMe && <p className="text-sm text-slate-500 mt-1">{t('firstSnapHint')}</p>}
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-[2px] p-[2px]">
-                {visiblePosts.map((p) => {
-                  const locked = isCapsuleLocked(p);
-                  const catLabel = p.category_id ? categoryMap.get(p.category_id) : null;
-                  return (
-                    <div key={p.id} className="relative aspect-square bg-slate-100 group overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => setOpenPost(p)}
-                        className="w-full h-full text-left"
-                        aria-label="Open post"
-                      >
-                        {p.image_url ? (
-                          <img
-                            src={p.image_url}
-                            alt={p.caption ?? 'Post'}
-                            className={`w-full h-full object-cover ${locked ? 'blur-md scale-110' : ''}`}
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-50 to-amber-50 p-2">
-                            <span
-                              className={`text-[10px] text-teal-900 line-clamp-6 leading-snug text-center ${
-                                locked ? 'blur-sm' : ''
-                              }`}
-                            >
-                              {p.caption}
-                            </span>
-                          </div>
-                        )}
-                        {locked && (
-                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center">
-                            <Lock className="w-3 h-3 text-white" />
-                          </span>
-                        )}
-                        {p.visibility === 'family' && !locked && (
-                          <span className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-amber-500/90 flex items-center justify-center">
-                            <Home className="w-3 h-3 text-white" />
-                          </span>
-                        )}
-                        {catLabel && (
-                          <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white truncate max-w-[85%]">
-                            {catLabel}
-                          </span>
-                        )}
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-semibold">
-                          <span>♥ {p.post_likes?.length ?? 0}</span>
-                          <span>💬 {p.comments?.[0]?.count ?? 0}</span>
-                        </div>
-                      </button>
-
-                      {isMe && categories.length > 0 && (
-                        <select
-                          aria-label="Assign category"
-                          disabled={assigningCategoryPostId === p.id}
-                          value={p.category_id ?? ''}
-                          onChange={(e) =>
-                            void handleAssignPostCategory(p.id, e.target.value || null)
-                          }
-                          className="absolute top-1.5 right-1.5 z-10 rounded bg-white/90 px-1 py-0.5 text-[9px] font-semibold text-teal-950 border border-slate-200 shadow-sm opacity-90"
+              <div className="space-y-2 p-2">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {visiblePosts.map((p) => {
+                    const locked = isCapsuleLocked(p);
+                    const catLabel = p.category_id ? categoryMap.get(p.category_id) : null;
+                    return (
+                      <div key={p.id} className="flex flex-col rounded-lg overflow-hidden border border-slate-200 bg-white">
+                        <button
+                          type="button"
+                          onClick={() => setOpenPost(p)}
+                          className="relative aspect-square bg-slate-100 group overflow-hidden text-left w-full"
+                          aria-label="Open post"
                         >
-                          <option value="">No cat</option>
-                          {categories.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  );
-                })}
+                          {p.image_url ? (
+                            <img
+                              src={p.image_url}
+                              alt={p.caption ?? 'Post'}
+                              className={`w-full h-full object-cover ${locked ? 'blur-md scale-110' : ''}`}
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-50 to-amber-50 p-2">
+                              <span
+                                className={`text-[10px] text-teal-900 line-clamp-6 leading-snug text-center ${
+                                  locked ? 'blur-sm' : ''
+                                }`}
+                              >
+                                {p.caption}
+                              </span>
+                            </div>
+                          )}
+                          {locked && (
+                            <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center">
+                              <Lock className="w-3 h-3 text-white" />
+                            </span>
+                          )}
+                          {p.visibility === 'family' && !locked && (
+                            <span className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-amber-500/90 flex items-center justify-center">
+                              <Home className="w-3 h-3 text-white" />
+                            </span>
+                          )}
+                          {catLabel && (
+                            <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white truncate max-w-[85%]">
+                              {catLabel}
+                            </span>
+                          )}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-semibold">
+                            <span>♥ {p.post_likes?.length ?? 0}</span>
+                            <span>💬 {p.comments?.[0]?.count ?? 0}</span>
+                          </div>
+                        </button>
+
+                        {isMe && categories.length > 0 && (
+                          <select
+                            aria-label="Assign category"
+                            disabled={assigningCategoryPostId === p.id}
+                            value={p.category_id ?? ''}
+                            onChange={(e) =>
+                              void handleAssignPostCategory(p.id, e.target.value || null)
+                            }
+                            className="w-full bg-slate-50 px-1.5 py-1 text-[10px] font-semibold text-teal-950 border-t border-slate-200 outline-none"
+                          >
+                            <option value="">Uncategorized</option>
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>
