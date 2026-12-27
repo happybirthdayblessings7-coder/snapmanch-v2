@@ -47,6 +47,7 @@ export default function HomeFeed({
   const [searchTab, setSearchTab] = useState<'people' | 'communities'>('people');
   const [searching, setSearching] = useState(false);
   const [communityTab, setCommunityTab] = useState<'feed' | 'notices'>('feed');
+  const [likeBusyIds, setLikeBusyIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!filterId) {
@@ -80,7 +81,7 @@ export default function HomeFeed({
     let q = supabase
       .from('posts')
       .select(
-        `id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count,
+        `id, user_id, image_url, caption, sanstha_id, category_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count,
          post_likes(user_id),
          comments(count)`
       )
@@ -101,7 +102,7 @@ export default function HomeFeed({
   }, [filterId]);
 
   useEffect(() => {
-    fetchPosts();
+    void fetchPosts();
   }, [fetchPosts, reloadKey]);
 
   useEffect(() => {
@@ -152,13 +153,15 @@ export default function HomeFeed({
   }, []);
 
   useEffect(() => {
-    if (openComments) fetchComments(openComments.id);
+    if (openComments) void fetchComments(openComments.id);
   }, [openComments, fetchComments]);
 
   const toggleLike = useCallback(
     async (postId: string, currentlyLiked: boolean) => {
       const userId = session?.user.id;
-      if (!userId) return;
+      if (!userId || likeBusyIds.has(postId)) return;
+
+      setLikeBusyIds((prev) => new Set(prev).add(postId));
       setPosts((prev) =>
         prev.map((p) =>
           p.id === postId
@@ -166,30 +169,75 @@ export default function HomeFeed({
                 ...p,
                 post_likes: currentlyLiked
                   ? p.post_likes.filter((l) => l.user_id !== userId)
-                  : [...p.post_likes, { user_id: userId }],
+                  : p.post_likes.some((l) => l.user_id === userId)
+                    ? p.post_likes
+                    : [...p.post_likes, { user_id: userId }],
               }
             : p
         )
       );
-      if (currentlyLiked) {
-        await supabase.from('post_likes').delete().eq('post_id', postId).eq('user_id', userId);
-      } else {
-        await supabase.from('post_likes').insert({ post_id: postId });
+
+      try {
+        if (currentlyLiked) {
+          const { error } = await supabase
+            .from('post_likes')
+            .delete()
+            .eq('post_id', postId)
+            .eq('user_id', userId);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.from('post_likes').insert({ post_id: postId });
+          if (error) throw error;
+        }
+      } catch (err) {
+        console.error('Like toggle error:', err);
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  post_likes: currentlyLiked
+                    ? p.post_likes.some((l) => l.user_id === userId)
+                      ? p.post_likes
+                      : [...p.post_likes, { user_id: userId }]
+                    : p.post_likes.filter((l) => l.user_id !== userId),
+                }
+              : p
+          )
+        );
+        onToast('Could not update like. Please try again.');
+      } finally {
+        setLikeBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(postId);
+          return next;
+        });
       }
     },
-    [session]
+    [session, likeBusyIds, onToast]
   );
 
   const addComment = useCallback(
-    async (postId: string, body: string) => {
+    async (postId: string, body: string, parentId?: string | null) => {
       const userId = session?.user.id;
-      if (!userId) return;
+      const cleanBody = body.trim();
+      if (!userId || !cleanBody) return;
+      const payload: { post_id: string; body: string; parent_id?: string } = {
+        post_id: postId,
+        body: cleanBody,
+      };
+      if (parentId) payload.parent_id = parentId;
+
       const { data, error } = await supabase
         .from('comments')
-        .insert({ post_id: postId, body })
+        .insert(payload)
         .select('id, post_id, user_id, body, parent_id, created_at')
         .single();
-      if (!error && data) {
+      if (error) {
+        onToast(error.message || 'Could not post comment');
+        return;
+      }
+      if (data) {
         const [withProfile] = (await attachCommentProfiles([
           data as unknown as CommentRow,
         ])) as unknown as PostComment[];
@@ -201,7 +249,7 @@ export default function HomeFeed({
         );
       }
     },
-    [session]
+    [session, onToast]
   );
 
   const deleteComment = useCallback(
@@ -211,7 +259,7 @@ export default function HomeFeed({
       if (!error) {
         setComments((prev) => ({
           ...prev,
-          [openComments.id]: prev[openComments.id].filter((c) => c.id !== commentId),
+          [openComments.id]: (prev[openComments.id] ?? []).filter((c) => c.id !== commentId),
         }));
         setPosts((prev) =>
           prev.map((p) =>
@@ -220,14 +268,17 @@ export default function HomeFeed({
               : p
           )
         );
+      } else {
+        onToast(error.message || 'Could not delete comment');
       }
     },
-    [openComments]
+    [openComments, onToast]
   );
 
   const sharePost = useCallback(
     async (post: Post) => {
-      const url = `${window.location.origin}/?post=${post.id}`;
+      const origin = window.location.origin.replace('://www.', '://');
+      const url = `${origin}/?post=${post.id}`;
       try {
         if (navigator.share) {
           await navigator.share({
@@ -256,6 +307,8 @@ export default function HomeFeed({
       if (!error) {
         setPosts((prev) => prev.filter((p) => p.id !== postId));
         onToast('Post deleted');
+      } else {
+        onToast(error.message || 'Could not delete post');
       }
     },
     [onToast]
