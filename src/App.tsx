@@ -127,7 +127,7 @@ function Shell() {
         <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <a href="/" className="flex items-center gap-2 shrink-0">
-              <Logo size={28} withWordmark />
+              <Logo size={26} withWordmark />
             </a>
             <button
               type="button"
@@ -210,14 +210,14 @@ function Shell() {
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] max-w-lg mx-auto relative overflow-x-hidden">
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div
-          className={`flex items-center justify-between px-3 sm:px-4 gap-2 min-w-0 snapmanch-header ${
-            buzurg ? 'py-4' : 'py-2.5'
+          className={`flex items-center justify-between px-2.5 sm:px-3.5 gap-1.5 min-w-0 snapmanch-header ${
+            buzurg ? 'py-3.5' : 'py-2'
           }`}
         >
           <div className="min-w-0 shrink-0">
-            <Logo size={26} withWordmark />
+            <Logo size={22} withWordmark />
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-visible snapmanch-header-actions">
+          <div className="flex items-center gap-1 shrink-0 overflow-visible snapmanch-header-actions">
             <div className="shrink-0 overflow-visible">
               <GoogleTranslate />
             </div>
@@ -226,7 +226,7 @@ function Shell() {
               onClick={() => setBuzurg(!buzurg)}
               aria-pressed={buzurg}
               title={t('buzurgMode')}
-              className={`rounded-full px-2 py-1 text-[11px] font-bold transition border shrink-0 ${
+              className={`rounded-full px-1.5 py-1 text-[10px] font-bold transition border shrink-0 whitespace-nowrap ${
                 buzurg
                   ? 'bg-amber-500 border-amber-500 text-white'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -238,11 +238,11 @@ function Shell() {
               type="button"
               onClick={() => setShowNotifications(true)}
               aria-label={t('notifications')}
-              className="relative p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              className="relative p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
-              <Bell className="w-5 h-5 text-teal-900 dark:text-teal-200" />
+              <Bell className="w-4 h-4 text-teal-900 dark:text-teal-200" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -251,16 +251,17 @@ function Shell() {
               type="button"
               onClick={() => setShowCreate(true)}
               aria-label={t('newPost')}
-              className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              title={t('newPost')}
+              className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
-              <Camera className="w-5 h-5 text-teal-900 dark:text-teal-200" />
+              <Camera className="w-4 h-4 text-teal-900 dark:text-teal-200" />
             </button>
           </div>
         </div>
       </header>
 
       {buzurg && (
-        <div className="sticky top-[57px] z-30 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-3">
+        <div className="sticky top-[52px] z-30 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-3">
           <button
             type="button"
             onClick={() => setShowCreate(true)}
