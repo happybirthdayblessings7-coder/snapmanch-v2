@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react'
 import {
   Loader2, LogOut, Grid3X3, Camera, Check, X, AlertTriangle, UserPlus, UserCheck,
   Home, Users, Clock, MapPin, Share2, Lock, CalendarClock, Trash2, Bookmark,
-  MoreHorizontal, Flag, Ban, VolumeX, Moon, Sun, IdCard, MessageSquare,
+  MoreHorizontal, Flag, Ban, VolumeX, Moon, Sun, IdCard, MessageSquare, FolderPlus, Tag,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -38,9 +38,30 @@ type ProfileExtended = ProfileType & {
   dm_family_enabled?: boolean;
   dm_community_enabled?: boolean;
 };
+type UserCategory = {
+  id: string;
+  user_id: string;
+  name: string;
+  slug: string;
+  created_at?: string;
+};
+type PostWithCategory = Post & {
+  category_id?: string | null;
+};
+
+const STARTER_CATEGORIES = ['Memories', 'Family', 'Travel', 'Food', 'Work'];
 
 const POST_SELECT_FIELDS =
-  'id, user_id, image_url, caption, sanstha_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)';
+  'id, user_id, image_url, caption, sanstha_id, category_id, created_at, visibility, mood, place_name, unlock_at, scheduled_at, family_id, is_notice, event_code, repost_of, repost_count, post_likes(user_id), comments(count)';
+
+function slugifyCategory(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
 
 export default function ProfileScreen({
   viewingUserId,
@@ -59,8 +80,15 @@ export default function ProfileScreen({
   const [profile, setProfile] = useState<ProfileExtended | null>(
     isMe ? (myProfile as ProfileExtended | null) : null
   );
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [savedPosts, setSavedPosts] = useState<Post[] | null>(null);
+  const [posts, setPosts] = useState<PostWithCategory[]>([]);
+  const [savedPosts, setSavedPosts] = useState<PostWithCategory[] | null>(null);
+  const [categories, setCategories] = useState<UserCategory[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [assigningCategoryPostId, setAssigningCategoryPostId] = useState<string | null>(null);
+
   const [mySansthas, setMySansthas] = useState<Sanstha[]>([]);
   const [sansthaRoles, setSansthaRoles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -78,15 +106,21 @@ export default function ProfileScreen({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [openPost, setOpenPost] = useState<Post | null>(null);
+  const [openPost, setOpenPost] = useState<PostWithCategory | null>(null);
   const [tab, setTab] = useState<ProfileTab>('posts');
   const [showIdCard, setShowIdCard] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [reportingUser, setReportingUser] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
   const [followModal, setFollowModal] = useState<'followers' | 'following' | null>(null);
   const [followUsers, setFollowUsers] = useState<ProfileExtended[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
+  const [myFollowingIds, setMyFollowingIds] = useState<Set<string>>(new Set());
+  const [followActionBusyId, setFollowActionBusyId] = useState<string | null>(null);
+  const [followerDelta, setFollowerDelta] = useState(0);
+  const [followingDelta, setFollowingDelta] = useState(0);
+
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const coverFileRef = useRef<HTMLInputElement>(null);
   const loadSeqRef = useRef(0);
@@ -103,18 +137,56 @@ export default function ProfileScreen({
     setFollowUsers([]);
     setOpenPost(null);
     setTab('posts');
+    setSelectedCategoryId('all');
+    setShowAddCategory(false);
+    setNewCategoryName('');
+    setAssigningCategoryPostId(null);
+    setFollowerDelta(0);
+    setFollowingDelta(0);
     setPosts([]);
+    setCategories([]);
     setMySansthas([]);
     setSansthaRoles({});
     setProfile(isMe ? (myProfile as ProfileExtended | null) : null);
     if (!isMe) setSavedPosts(null);
   }, [targetId, isMe, myProfile]);
 
+  const ensureStarterCategories = useCallback(async (userId: string): Promise<UserCategory[]> => {
+    const { data: existing, error } = await supabase
+      .from('user_categories')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+    if (error) {
+      console.error('Categories fetch error:', error);
+      return [];
+    }
+    if (existing && existing.length > 0) {
+      return existing as UserCategory[];
+    }
+    if (userId !== currentUserId) return [];
+
+    const rows = STARTER_CATEGORIES.map((name) => ({
+      user_id: userId,
+      name,
+      slug: slugifyCategory(name),
+    }));
+    const { data: inserted, error: insErr } = await supabase
+      .from('user_categories')
+      .upsert(rows, { onConflict: 'user_id,slug', ignoreDuplicates: true })
+      .select('*');
+    if (insErr) {
+      console.error('Starter categories seed error:', insErr);
+      return [];
+    }
+    return (inserted as UserCategory[] | null) ?? [];
+  }, [currentUserId]);
+
   const load = useCallback(async () => {
     if (!session?.user || !targetId) return;
     const seq = ++loadSeqRef.current;
     setLoading(true);
-    const [profileRes, postsRes, sansthaRes] = await Promise.all([
+    const [profileRes, postsRes, sansthaRes, cats] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', targetId).maybeSingle(),
       supabase
         .from('posts')
@@ -126,6 +198,7 @@ export default function ProfileScreen({
         .select('*')
         .eq('created_by', targetId)
         .order('created_at', { ascending: false }),
+      ensureStarterCategories(targetId),
     ]);
     if (seq !== loadSeqRef.current) return;
 
@@ -133,6 +206,7 @@ export default function ProfileScreen({
       console.error('Profile fetch error:', profileRes.error);
     }
     setProfile((profileRes.data as ProfileExtended | null) ?? null);
+    setCategories(cats);
 
     if (postsRes.error) {
       console.error('Posts fetch error:', postsRes.error);
@@ -142,11 +216,21 @@ export default function ProfileScreen({
       try {
         const attached = await attachPostRelations(postsRes.data as unknown as PostRow[]);
         if (seq !== loadSeqRef.current) return;
-        setPosts(attached);
+        const rawMap = new Map(
+          (postsRes.data as unknown as Array<{ id: string; category_id?: string | null }>).map(
+            (r) => [r.id, r.category_id ?? null]
+          )
+        );
+        setPosts(
+          attached.map((p) => ({
+            ...p,
+            category_id: rawMap.get(p.id) ?? null,
+          }))
+        );
       } catch (err) {
         console.error('Post relations error:', err);
         if (seq !== loadSeqRef.current) return;
-        setPosts(postsRes.data as unknown as Post[]);
+        setPosts(postsRes.data as unknown as PostWithCategory[]);
       }
     } else {
       setPosts([]);
@@ -183,11 +267,28 @@ export default function ProfileScreen({
     setMySansthas(allSansthas);
     setSansthaRoles(roleMap);
     setLoading(false);
-  }, [session, targetId, onToast]);
+  }, [session, targetId, onToast, ensureStarterCategories]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', currentUserId);
+      if (!cancelled && data) {
+        setMyFollowingIds(new Set(data.map((r: { following_id: string }) => r.following_id)));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, followModal]);
 
   useEffect(() => {
     if (!followModal || !targetId) return;
@@ -274,7 +375,7 @@ export default function ProfileScreen({
           setSavedPosts(await attachPostRelations(data as unknown as PostRow[]));
         } catch (err) {
           console.error('Saved post relations error:', err);
-          setSavedPosts(data as unknown as Post[]);
+          setSavedPosts(data as unknown as PostWithCategory[]);
         }
       }
     })();
@@ -286,6 +387,116 @@ export default function ProfileScreen({
   useEffect(() => {
     if (isMe) void mySavedPostIds().then(setSavedIds);
   }, [isMe, savedPosts]);
+
+  async function handleToggleFollowUser(otherUserId: string) {
+    if (!currentUserId || otherUserId === currentUserId) return;
+    setFollowActionBusyId(otherUserId);
+    const alreadyFollowing = myFollowingIds.has(otherUserId);
+    try {
+      if (alreadyFollowing) {
+        const { error } = await supabase
+          .from('follows')
+          .delete()
+          .eq('follower_id', currentUserId)
+          .eq('following_id', otherUserId);
+        if (error) throw error;
+        setMyFollowingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(otherUserId);
+          return next;
+        });
+        if (isMe) setFollowingDelta((d) => d - 1);
+        if (otherUserId === targetId) setFollowerDelta((d) => d - 1);
+        if (followModal === 'following' && isMe) {
+          setFollowUsers((prev) => prev.filter((u) => u.id !== otherUserId));
+        }
+        onToast('Unfollowed');
+      } else {
+        const { error } = await supabase
+          .from('follows')
+          .insert({ follower_id: currentUserId, following_id: otherUserId });
+        if (error) throw error;
+        setMyFollowingIds((prev) => new Set(prev).add(otherUserId));
+        if (isMe) setFollowingDelta((d) => d + 1);
+        if (otherUserId === targetId) setFollowerDelta((d) => d + 1);
+        onToast('Following');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Follow action failed');
+    } finally {
+      setFollowActionBusyId(null);
+    }
+  }
+
+  async function handleCreateCategory(e: FormEvent) {
+    e.preventDefault();
+    if (!isMe || !currentUserId) return;
+    const trimmed = newCategoryName.trim();
+    const slug = slugifyCategory(trimmed);
+    if (!trimmed || !slug) {
+      onToast('Valid category name daalein');
+      return;
+    }
+    setCreatingCategory(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_categories')
+        .insert({ user_id: currentUserId, name: trimmed, slug })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created = data as UserCategory;
+      setCategories((prev) => [...prev, created]);
+      setSelectedCategoryId(created.id);
+      setNewCategoryName('');
+      setShowAddCategory(false);
+      onToast(`Category "${created.name}" created`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not create category');
+    } finally {
+      setCreatingCategory(false);
+    }
+  }
+
+  async function handleDeleteCategory(categoryId: string) {
+    if (!isMe || !currentUserId) return;
+    const { error } = await supabase
+      .from('user_categories')
+      .delete()
+      .eq('id', categoryId)
+      .eq('user_id', currentUserId);
+    if (error) {
+      onToast(error.message || 'Could not delete category');
+      return;
+    }
+    setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    setPosts((prev) =>
+      prev.map((p) => (p.category_id === categoryId ? { ...p, category_id: null } : p))
+    );
+    if (selectedCategoryId === categoryId) setSelectedCategoryId('all');
+    onToast('Category removed');
+  }
+
+  async function handleAssignPostCategory(postId: string, categoryId: string | null) {
+    if (!isMe || !currentUserId) return;
+    setAssigningCategoryPostId(postId);
+    try {
+      const { error } = await supabase
+        .from('posts')
+        .update({ category_id: categoryId })
+        .eq('id', postId)
+        .eq('user_id', currentUserId);
+      if (error) throw error;
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, category_id: categoryId } : p))
+      );
+      onToast(categoryId ? 'Post category updated' : 'Category cleared');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not update category');
+    } finally {
+      setAssigningCategoryPostId(null);
+    }
+  }
 
   async function uploadProfileImage(file: File, kind: 'avatar' | 'cover') {
     if (!currentUserId) return;
@@ -418,6 +629,18 @@ export default function ProfileScreen({
     }
   }
 
+  const displayedFollowerCount = Math.max(0, counts.followers + followerDelta);
+  const displayedFollowingCount = Math.max(0, counts.following + followingDelta);
+
+  const visiblePosts =
+    selectedCategoryId === 'all'
+      ? posts
+      : selectedCategoryId === 'uncategorized'
+        ? posts.filter((p) => !p.category_id)
+        : posts.filter((p) => p.category_id === selectedCategoryId);
+
+  const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+
   const capsulePosts = posts.filter((p) => p.unlock_at);
   const scheduledPosts = posts.filter(
     (p) => p.scheduled_at && new Date(p.scheduled_at).getTime() > Date.now()
@@ -517,7 +740,9 @@ export default function ProfileScreen({
               onClick={() => setFollowModal('followers')}
               className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{counts.followers}</p>
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">
+                {displayedFollowerCount}
+              </p>
               <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('followers')}</p>
             </button>
             <button
@@ -525,7 +750,9 @@ export default function ProfileScreen({
               onClick={() => setFollowModal('following')}
               className="min-w-0 rounded-lg hover:bg-slate-50 transition"
             >
-              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">{counts.following}</p>
+              <p className="text-base sm:text-lg font-bold text-teal-900 tabular-nums">
+                {displayedFollowingCount}
+              </p>
               <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">{t('following')}</p>
             </button>
           </div>
@@ -905,66 +1132,182 @@ export default function ProfileScreen({
           ))}
         </div>
 
-        {tab === 'posts' &&
-          (loading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
-            </div>
-          ) : posts.length === 0 ? (
-            <div className="text-center py-14 px-6">
-              <Camera className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
-              <p className="text-sm font-semibold text-teal-900">{t('noPostsYet')}</p>
-              {isMe && <p className="text-sm text-slate-500 mt-1">{t('firstSnapHint')}</p>}
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-[2px] p-[2px]">
-              {posts.map((p) => {
-                const locked = isCapsuleLocked(p);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setOpenPost(p)}
-                    className="relative aspect-square bg-slate-100 group overflow-hidden text-left"
-                    aria-label="Open post"
-                  >
-                    {p.image_url ? (
-                      <img
-                        src={p.image_url}
-                        alt={p.caption ?? 'Post'}
-                        className={`w-full h-full object-cover ${locked ? 'blur-md scale-110' : ''}`}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-50 to-amber-50 p-2">
-                        <span
-                          className={`text-[10px] text-teal-900 line-clamp-6 leading-snug text-center ${
-                            locked ? 'blur-sm' : ''
-                          }`}
+        {tab === 'posts' && (
+          <>
+            <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/70 space-y-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('all')}
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition border ${
+                    selectedCategoryId === 'all'
+                      ? 'bg-teal-700 text-white border-teal-700'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  All ({posts.length})
+                </button>
+                {categories.map((cat) => {
+                  const count = posts.filter((p) => p.category_id === cat.id).length;
+                  const active = selectedCategoryId === cat.id;
+                  return (
+                    <div key={cat.id} className="inline-flex items-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategoryId(cat.id)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition border inline-flex items-center gap-1 ${
+                          active
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Tag className="w-3 h-3" />
+                        {cat.name} ({count})
+                      </button>
+                      {isMe && !STARTER_CATEGORIES.includes(cat.name) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteCategory(cat.id)}
+                          aria-label={`Delete ${cat.name}`}
+                          className="ml-0.5 p-1 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50"
                         >
-                          {p.caption}
-                        </span>
-                      </div>
-                    )}
-                    {locked && (
-                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center">
-                        <Lock className="w-3 h-3 text-white" />
-                      </span>
-                    )}
-                    {p.visibility === 'family' && !locked && (
-                      <span className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-amber-500/90 flex items-center justify-center">
-                        <Home className="w-3 h-3 text-white" />
-                      </span>
-                    )}
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-semibold">
-                      <span>♥ {p.post_likes?.length ?? 0}</span>
-                      <span>💬 {p.comments?.[0]?.count ?? 0}</span>
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('uncategorized')}
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition border ${
+                    selectedCategoryId === 'uncategorized'
+                      ? 'bg-teal-700 text-white border-teal-700'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  Other ({posts.filter((p) => !p.category_id).length})
+                </button>
+                {isMe && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCategory((v) => !v)}
+                    className="shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold border border-dashed border-teal-600 text-teal-700 bg-teal-50/60 hover:bg-teal-100 transition inline-flex items-center gap-1"
+                  >
+                    <FolderPlus className="w-3 h-3" />
+                    Add Category
                   </button>
-                );
-              })}
+                )}
+              </div>
+
+              {isMe && showAddCategory && (
+                <form onSubmit={(e) => void handleCreateCategory(e)} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Sirsa Trips, Reels"
+                    maxLength={32}
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-teal-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creatingCategory}
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                  >
+                    {creatingCategory ? 'Saving...' : 'Save'}
+                  </button>
+                </form>
+              )}
             </div>
-          ))}
+
+            {loading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+              </div>
+            ) : visiblePosts.length === 0 ? (
+              <div className="text-center py-14 px-6">
+                <Camera className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.2} />
+                <p className="text-sm font-semibold text-teal-900">{t('noPostsYet')}</p>
+                {isMe && <p className="text-sm text-slate-500 mt-1">{t('firstSnapHint')}</p>}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-[2px] p-[2px]">
+                {visiblePosts.map((p) => {
+                  const locked = isCapsuleLocked(p);
+                  const catLabel = p.category_id ? categoryMap.get(p.category_id) : null;
+                  return (
+                    <div key={p.id} className="relative aspect-square bg-slate-100 group overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setOpenPost(p)}
+                        className="w-full h-full text-left"
+                        aria-label="Open post"
+                      >
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt={p.caption ?? 'Post'}
+                            className={`w-full h-full object-cover ${locked ? 'blur-md scale-110' : ''}`}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-50 to-amber-50 p-2">
+                            <span
+                              className={`text-[10px] text-teal-900 line-clamp-6 leading-snug text-center ${
+                                locked ? 'blur-sm' : ''
+                              }`}
+                            >
+                              {p.caption}
+                            </span>
+                          </div>
+                        )}
+                        {locked && (
+                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center">
+                            <Lock className="w-3 h-3 text-white" />
+                          </span>
+                        )}
+                        {p.visibility === 'family' && !locked && (
+                          <span className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-amber-500/90 flex items-center justify-center">
+                            <Home className="w-3 h-3 text-white" />
+                          </span>
+                        )}
+                        {catLabel && (
+                          <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white truncate max-w-[85%]">
+                            {catLabel}
+                          </span>
+                        )}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-xs font-semibold">
+                          <span>♥ {p.post_likes?.length ?? 0}</span>
+                          <span>💬 {p.comments?.[0]?.count ?? 0}</span>
+                        </div>
+                      </button>
+
+                      {isMe && categories.length > 0 && (
+                        <select
+                          aria-label="Assign category"
+                          disabled={assigningCategoryPostId === p.id}
+                          value={p.category_id ?? ''}
+                          onChange={(e) =>
+                            void handleAssignPostCategory(p.id, e.target.value || null)
+                          }
+                          className="absolute top-1.5 right-1.5 z-10 rounded bg-white/90 px-1 py-0.5 text-[9px] font-semibold text-teal-950 border border-slate-200 shadow-sm opacity-90"
+                        >
+                          <option value="">No cat</option>
+                          {categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
 
         {tab === 'saved' &&
           isMe &&
@@ -1209,31 +1552,53 @@ export default function ProfileScreen({
               <p className="text-xs text-slate-400 py-6 text-center">No users here yet.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
-                {followUsers.map((u) => (
-                  <li key={u.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFollowModal(null);
-                        onOpenProfile?.(u.id);
-                      }}
-                      className="w-full py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 px-1 rounded-lg"
-                    >
-                      <Avatar
-                        name={u.username}
-                        color={u.avatar_color}
-                        size="sm"
-                        imgUrl={u.avatar_url}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-teal-900 truncate notranslate">
-                          {u.display_name || u.username}
-                        </p>
-                        <p className="text-xs text-slate-400 truncate notranslate">@{u.username}</p>
-                      </div>
-                    </button>
-                  </li>
-                ))}
+                {followUsers.map((u) => {
+                  const isFollowingUser = myFollowingIds.has(u.id);
+                  const isSelf = u.id === currentUserId;
+                  return (
+                    <li key={u.id} className="py-2 flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowModal(null);
+                          onOpenProfile?.(u.id);
+                        }}
+                        className="flex-1 min-w-0 flex items-center gap-2.5 text-left hover:bg-slate-50 px-1 py-0.5 rounded-lg"
+                      >
+                        <Avatar
+                          name={u.username}
+                          color={u.avatar_color}
+                          size="sm"
+                          imgUrl={u.avatar_url}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-teal-900 truncate notranslate">
+                            {u.display_name || u.username}
+                          </p>
+                          <p className="text-xs text-slate-400 truncate notranslate">@{u.username}</p>
+                        </div>
+                      </button>
+                      {!isSelf && currentUserId && (
+                        <button
+                          type="button"
+                          disabled={followActionBusyId === u.id}
+                          onClick={() => void handleToggleFollowUser(u.id)}
+                          className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition disabled:opacity-60 ${
+                            isFollowingUser
+                              ? 'bg-slate-100 text-teal-900 hover:bg-slate-200'
+                              : 'bg-teal-700 text-white hover:bg-teal-800'
+                          }`}
+                        >
+                          {followActionBusyId === u.id
+                            ? '...'
+                            : isFollowingUser
+                              ? 'Unfollow'
+                              : 'Follow'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
