@@ -127,7 +127,7 @@ function Shell() {
         <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <a href="/" className="flex items-center gap-2 shrink-0">
-              <Logo size={26} withWordmark />
+              <Logo size={24} withWordmark />
             </a>
             <button
               type="button"
@@ -210,15 +210,15 @@ function Shell() {
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] max-w-lg mx-auto relative overflow-x-hidden">
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div
-          className={`flex items-center justify-between px-2.5 sm:px-3.5 gap-1.5 min-w-0 snapmanch-header ${
-            buzurg ? 'py-3.5' : 'py-2'
+          className={`flex items-center justify-between px-2 sm:px-3 gap-1.5 min-w-0 w-full snapmanch-header ${
+            buzurg ? 'py-3' : 'py-2'
           }`}
         >
           <div className="min-w-0 shrink-0">
-            <Logo size={22} withWordmark />
+            <Logo size={20} withWordmark />
           </div>
           <div className="flex items-center gap-1 shrink-0 overflow-visible snapmanch-header-actions">
-            <div className="shrink-0 overflow-visible">
+            <div className="shrink-0 overflow-visible [&_select]:!w-[96px] [&_select]:!min-w-[96px] [&_select]:!max-w-[96px] [&_select]:!px-2">
               <GoogleTranslate />
             </div>
             <button
@@ -242,7 +242,7 @@ function Shell() {
             >
               <Bell className="w-4 h-4 text-teal-900 dark:text-teal-200" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -261,7 +261,7 @@ function Shell() {
       </header>
 
       {buzurg && (
-        <div className="sticky top-[52px] z-30 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-3">
+        <div className="sticky top-[50px] z-30 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-3">
           <button
             type="button"
             onClick={() => setShowCreate(true)}
