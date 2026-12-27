@@ -58,6 +58,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const formCardRef = useRef<HTMLDivElement>(null);
 
@@ -87,6 +88,28 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
   const switchMode = () => {
     focusAuthForm(mode === 'login' ? 'signup' : 'login');
   };
+
+  async function handleGoogleLogin() {
+    setError(null);
+    setNotice(null);
+    setGoogleBusy(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/`,
+        },
+      });
+      if (oauthError) throw oauthError;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Google login abhi connect nahi ho paaya. Dobara koshish karein.';
+      setError(msg);
+      setGoogleBusy(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -195,95 +218,25 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col overflow-x-hidden">
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 lg:py-14 flex items-center">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-10 lg:py-14 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start lg:items-center">
-          {/* LEFT / LANDING CONTENT */}
-          <section className="lg:col-span-7 flex flex-col order-1">
-            {/* Brand Header */}
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-12 h-12 rounded-2xl bg-white shadow-md shadow-teal-900/10 border border-slate-100 flex items-center justify-center shrink-0">
-                <Logo size={32} />
+          {/* AUTH FORM CARD (Top on Mobile, Right on Desktop) */}
+          <section
+            ref={formCardRef}
+            className="lg:col-span-5 w-full max-w-md mx-auto lg:mx-0 lg:ml-auto order-1 lg:order-2 scroll-mt-4"
+          >
+            {/* Brand Header on Mobile Top */}
+            <div className="flex lg:hidden items-center justify-center gap-2.5 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-white shadow-sm border border-slate-100 flex items-center justify-center shrink-0">
+                <Logo size={26} />
               </div>
-              <span className="text-2xl font-bold tracking-tight text-teal-900 notranslate">
+              <span className="text-xl font-bold tracking-tight text-teal-900 notranslate">
                 SnapManch
               </span>
             </div>
 
-            {/* Hero Copy */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-teal-950 leading-tight">
-              Apne log, apna manch.
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-              SnapManch par apni family, community aur sheher ke logon se judo — photo share karo,
-              madad maango, aur yaadein Time Capsule mein band karke rakho.
-            </p>
-
-            {/* Primary CTA (Mobile First Fold) */}
-            <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 lg:hidden">
-              <button
-                type="button"
-                onClick={() => focusAuthForm('signup')}
-                className="w-full sm:w-auto rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-teal-700/25 hover:bg-teal-800 active:scale-[0.98] transition"
-              >
-                Join SnapManch
-              </button>
-              <button
-                type="button"
-                onClick={() => focusAuthForm('login')}
-                className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-teal-900 hover:bg-slate-50 transition"
-              >
-                Pehle se account hai? Log in karo
-              </button>
-            </div>
-
-            {/* 4 Feature Cards with Uploaded Images */}
-            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {FEATURES.map(({ image, alt, title, desc }) => (
-                <div
-                  key={title}
-                  className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition min-w-0 flex flex-col"
-                >
-                  <div className="w-full h-36 bg-slate-100 overflow-hidden">
-                    <img
-                      src={image}
-                      alt={alt}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="p-4 flex-1">
-                    <h2 className="text-sm font-bold text-teal-950">{title}</h2>
-                    <p className="mt-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                      {desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop Bottom CTA */}
-            <div className="hidden lg:flex items-center gap-4 mt-6">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5">
-                <Camera className="w-3.5 h-3.5 text-teal-700" />
-                Free hai, hamesha ke liye
-              </span>
-              <button
-                type="button"
-                onClick={() => focusAuthForm('signup')}
-                className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition"
-              >
-                Join SnapManch
-              </button>
-            </div>
-          </section>
-
-          {/* RIGHT / AUTH FORM CARD */}
-          <section
-            ref={formCardRef}
-            className="lg:col-span-5 w-full max-w-md mx-auto lg:mx-0 lg:ml-auto order-2 scroll-mt-4"
-          >
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-teal-900/5 p-5 sm:p-7">
-              <div className="mb-5">
+              <div className="mb-4">
                 <h2 className="text-xl font-bold text-teal-950">
                   {mode === 'login'
                     ? 'Log in to SnapManch'
@@ -299,6 +252,50 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                       : 'Apna registered email daalo, reset link bhej denge.'}
                 </p>
               </div>
+
+              {mode !== 'forgot' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleGoogleLogin()}
+                    disabled={googleBusy || busy}
+                    className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition disabled:opacity-60"
+                  >
+                    {googleBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
+                    ) : (
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                        />
+                      </svg>
+                    )}
+                    Continue with Google
+                  </button>
+
+                  <div className="relative my-4">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200" />
+                    </div>
+                    <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
+                      <span className="bg-white px-2 text-slate-400 font-semibold">ya email se</span>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
                 {mode === 'signup' && (
@@ -481,7 +478,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
 
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || googleBusy}
                   className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-md shadow-teal-700/25 transition active:scale-[0.98] hover:bg-teal-800 disabled:opacity-60"
                 >
                   {busy && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -524,6 +521,68 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
               <Camera className="w-3.5 h-3.5 text-teal-600" />
               Free hai, hamesha ke liye
             </p>
+          </section>
+
+          {/* LANDING / FEATURES CONTENT (Below Form on Mobile, Left on Desktop) */}
+          <section className="lg:col-span-7 flex flex-col order-2 lg:order-1">
+            {/* Desktop Brand Header */}
+            <div className="hidden lg:flex items-center gap-3 mb-5">
+              <div className="w-12 h-12 rounded-2xl bg-white shadow-md shadow-teal-900/10 border border-slate-100 flex items-center justify-center shrink-0">
+                <Logo size={32} />
+              </div>
+              <span className="text-2xl font-bold tracking-tight text-teal-900 notranslate">
+                SnapManch
+              </span>
+            </div>
+
+            {/* Hero Copy */}
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-teal-950 leading-tight text-center lg:text-left">
+              Apne log, apna manch.
+            </h1>
+            <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl text-center lg:text-left mx-auto lg:mx-0">
+              SnapManch par apni family, community aur sheher ke logon se judo — photo share karo,
+              madad maango, aur yaadein Time Capsule mein band karke rakho.
+            </p>
+
+            {/* 4 Feature Cards with Uploaded Images */}
+            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {FEATURES.map(({ image, alt, title, desc }) => (
+                <div
+                  key={title}
+                  className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition min-w-0 flex flex-col"
+                >
+                  <div className="w-full h-36 bg-slate-100 overflow-hidden">
+                    <img
+                      src={image}
+                      alt={alt}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="p-4 flex-1">
+                    <h2 className="text-sm font-bold text-teal-950">{title}</h2>
+                    <p className="mt-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                      {desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Bottom CTA */}
+            <div className="hidden lg:flex items-center gap-4 mt-6">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5">
+                <Camera className="w-3.5 h-3.5 text-teal-700" />
+                Free hai, hamesha ke liye
+              </span>
+              <button
+                type="button"
+                onClick={() => focusAuthForm('signup')}
+                className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition"
+              >
+                Join SnapManch
+              </button>
+            </div>
           </section>
         </div>
       </main>
