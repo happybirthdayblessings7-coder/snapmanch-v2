@@ -121,7 +121,7 @@ html.buzurg .buzurg-voice {
   display: none;
 }
 
-/* Google Translate: compact "Language" pill for all world languages */
+/* Google Translate: compact "Language" pill (all world languages) */
 body {
   top: 0 !important;
 }
@@ -148,18 +148,17 @@ body {
 .goog-te-gadget .goog-te-combo,
 #google-translate-holder .goog-te-combo {
   width: auto !important;
-  min-width: 84px;
-  max-width: 112px !important;
+  min-width: 92px;
+  max-width: none !important;
   font-size: 11px !important;
   font-weight: 700;
   color: #115e59;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
   border-radius: 9999px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   outline: none;
   cursor: pointer;
-  text-overflow: ellipsis;
 }
 
 /* RTL support when Google Translate switches to Arabic/Urdu etc. */
@@ -190,36 +189,36 @@ html[data-theme='dark'] .bg-\[\#F8FAFC\] {
   background-color: #0b1220 !important;
 }
 html.dark [class*='bg-slate-50'],
-html.dark [class*='bg-slate-100'],
 html[data-theme='dark'] [class*='bg-slate-50'],
+html.dark [class*='bg-slate-100'],
 html[data-theme='dark'] [class*='bg-slate-100'] {
   background-color: #1a2438 !important;
 }
 html.dark [class*='bg-teal-50'],
-html.dark [class*='bg-amber-50'],
-html.dark [class*='bg-emerald-50'],
-html.dark [class*='bg-orange-50'],
 html[data-theme='dark'] [class*='bg-teal-50'],
+html.dark [class*='bg-amber-50'],
 html[data-theme='dark'] [class*='bg-amber-50'],
+html.dark [class*='bg-emerald-50'],
 html[data-theme='dark'] [class*='bg-emerald-50'],
+html.dark [class*='bg-orange-50'],
 html[data-theme='dark'] [class*='bg-orange-50'] {
   background-color: #16233a !important;
 }
 html.dark [class*='text-teal-950'],
-html.dark [class*='text-teal-900'],
-html.dark [class*='text-teal-800'],
 html[data-theme='dark'] [class*='text-teal-950'],
+html.dark [class*='text-teal-900'],
 html[data-theme='dark'] [class*='text-teal-900'],
+html.dark [class*='text-teal-800'],
 html[data-theme='dark'] [class*='text-teal-800'] {
   color: #e2f5f3 !important;
 }
 html.dark [class*='text-slate-900'],
-html.dark [class*='text-slate-800'],
-html.dark [class*='text-slate-700'],
-html.dark [class*='text-slate-600'],
 html[data-theme='dark'] [class*='text-slate-900'],
+html.dark [class*='text-slate-800'],
 html[data-theme='dark'] [class*='text-slate-800'],
+html.dark [class*='text-slate-700'],
 html[data-theme='dark'] [class*='text-slate-700'],
+html.dark [class*='text-slate-600'],
 html[data-theme='dark'] [class*='text-slate-600'] {
   color: #c3cede !important;
 }
@@ -248,10 +247,10 @@ html[data-theme='dark'] textarea::placeholder {
   color: #7c8aa5 !important;
 }
 html.dark [class*='border-slate-'],
-html.dark [class*='border-teal-'],
-html.dark [class*='border-amber-'],
 html[data-theme='dark'] [class*='border-slate-'],
+html.dark [class*='border-teal-'],
 html[data-theme='dark'] [class*='border-teal-'],
+html.dark [class*='border-amber-'],
 html[data-theme='dark'] [class*='border-amber-'] {
   border-color: #24304a !important;
 }
@@ -260,10 +259,10 @@ html[data-theme='dark'] .bg-gradient-to-br.from-white {
   --tw-gradient-from: #16233a !important;
 }
 html.dark .hover\:bg-slate-100:hover,
-html.dark .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-slate-200:hover,
 html[data-theme='dark'] .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-50:hover,
 html[data-theme='dark'] .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-200:hover,
 html[data-theme='dark'] .hover\:bg-slate-200:hover {
   background-color: #24304a !important;
 }
