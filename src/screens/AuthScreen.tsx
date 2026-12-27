@@ -1,53 +1,59 @@
-import { useState, useRef, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import {
   Loader2,
   AlertCircle,
   Camera,
   Eye,
   EyeOff,
-  CalendarClock,
-  Users,
-  MapPin,
-  ShieldCheck,
   CheckCircle2,
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 import { supabase } from '@/lib/supabase';
 
+type AuthMode = 'login' | 'signup' | 'forgot';
+
+interface AuthScreenProps {
+  initialMode?: AuthMode;
+  mode?: AuthMode;
+}
+
 const FEATURES = [
   {
-    icon: CalendarClock,
+    image: '/time-capsule.png',
+    alt: 'Time Capsule',
     title: 'Time Capsule',
     desc: 'Aaj ki photo band karo, khulegi usi din jo tum chuno. Janamdin, shaadi, ya saalon baad.',
-    accent: 'bg-amber-50 text-amber-700 border-amber-200',
   },
   {
-    icon: Users,
-    title: 'Family aur Sanstha',
-    desc: 'Apne parivaar aur sanstha ka apna group, sirf apno ke liye.',
-    accent: 'bg-teal-50 text-teal-800 border-teal-200',
+    image: '/family-community.png',
+    alt: 'Family & Community',
+    title: 'Family & Community',
+    desc: 'Apne parivaar aur community ka apna group, sirf apno ke liye.',
   },
   {
-    icon: MapPin,
+    image: '/local-help.png',
+    alt: 'Local Help',
     title: 'Local Help',
     desc: 'Apne sheher mein madad chahiye? Yahan maango, yahin ke log jawab denge.',
-    accent: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   },
   {
-    icon: ShieldCheck,
-    title: 'Privacy tumhare haath mein',
+    image: '/privacy.png',
+    alt: 'Privacy in Your Hands',
+    title: 'Privacy in Your Hands',
     desc: 'Har post tum tay karo: sabko dikhe, community ko, ya sirf family ko.',
-    accent: 'bg-orange-50 text-orange-700 border-orange-200',
   },
 ];
 
-export default function AuthScreen() {
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
+export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenProps) {
+  const resolvedInitialMode: AuthMode = initialMode ?? modeProp ?? 'login';
+  const [mode, setMode] = useState<AuthMode>(resolvedInitialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [confirmedAge, setConfirmedAge] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,10 +61,26 @@ export default function AuthScreen() {
 
   const formCardRef = useRef<HTMLDivElement>(null);
 
-  const focusAuthForm = (targetMode: 'login' | 'signup' | 'forgot') => {
+  useEffect(() => {
+    const nextMode = initialMode ?? modeProp;
+    if (nextMode) {
+      setMode(nextMode);
+      setError(null);
+      setNotice(null);
+    }
+  }, [initialMode, modeProp]);
+
+  const focusAuthForm = (targetMode: AuthMode) => {
     setMode(targetMode);
     setError(null);
     setNotice(null);
+    if (typeof window !== 'undefined') {
+      const nextPath =
+        targetMode === 'signup' ? '/signup' : targetMode === 'login' ? '/login' : '/';
+      if (window.location.pathname !== nextPath && targetMode !== 'forgot') {
+        window.history.replaceState({}, '', nextPath);
+      }
+    }
     formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -73,32 +95,50 @@ export default function AuthScreen() {
     setBusy(true);
 
     try {
+      const cleanEmail = email.trim();
+      if (!cleanEmail) {
+        throw new Error('Kripya apna email address daalein.');
+      }
+
       if (mode === 'forgot') {
-        const cleanEmail = email.trim();
-        if (!cleanEmail) throw new Error('Please enter your email address.');
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
           redirectTo: `${window.location.origin}/`,
         });
         if (resetError) throw resetError;
-        setNotice('Password reset link sent. Please check your email inbox.');
+        setNotice('Password reset link bhej diya hai. Kripya apna email inbox check karein.');
         return;
       }
 
       if (mode === 'signup') {
         const cleanUsername = username.trim().toLowerCase();
         if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
-          throw new Error('Username must be 3-20 characters: letters, numbers or underscores.');
+          throw new Error(
+            'Username 3-20 characters ka hona chahiye (sirf letters, numbers ya underscore _).'
+          );
         }
+        if (!displayName.trim()) {
+          throw new Error('Kripya apna poora naam daalein.');
+        }
+        if (password.length < 8) {
+          throw new Error('Password kam se kam 8 characters ka hona chahiye.');
+        }
+        if (!acceptedTerms) {
+          throw new Error('Sign up karne ke liye Terms & Privacy Policy ko tick karein.');
+        }
+        if (!confirmedAge) {
+          throw new Error('Kripya confirm karein ki aapki umar 13 saal ya usse zyada hai.');
+        }
+
         const { data: dup, error: dupError } = await supabase
           .from('profiles')
           .select('id')
           .filter('username', 'ilike', cleanUsername)
           .maybeSingle();
         if (dupError) throw dupError;
-        if (dup) throw new Error('That username is already taken. Try another.');
+        if (dup) throw new Error('Yeh username pehle se liya ja chuka hai. Koi doosra try karein.');
 
         const { error: signUpError } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
             data: {
@@ -110,9 +150,6 @@ export default function AuthScreen() {
         });
         if (signUpError) throw signUpError;
 
-        // Fallback: the database trigger normally creates the profile row, but
-        // if it missed (e.g. username collision), create it here so the new
-        // user is never left without a profile.
         const { data: sessionData } = await supabase.auth.getSession();
         const newUser = sessionData.session?.user;
         if (newUser) {
@@ -133,10 +170,15 @@ export default function AuthScreen() {
         }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
-        if (signInError) throw signInError;
+        if (signInError) {
+          if (signInError.message.toLowerCase().includes('invalid login credentials')) {
+            throw new Error('Email ya password galat hai. Dobara check karein.');
+          }
+          throw signInError;
+        }
       }
     } catch (err) {
       const msg =
@@ -144,7 +186,7 @@ export default function AuthScreen() {
           ? err.message
           : typeof err === 'string'
             ? err
-            : JSON.stringify(err, null, 2) || 'Unknown error';
+            : JSON.stringify(err, null, 2) || 'Kuch galat ho gaya. Dobara koshish karein.';
       setError(msg);
     } finally {
       setBusy(false);
@@ -176,7 +218,7 @@ export default function AuthScreen() {
               madad maango, aur yaadein Time Capsule mein band karke rakho.
             </p>
 
-            {/* Primary CTA (Mobile First Fold + Desktop Anchor) */}
+            {/* Primary CTA (Mobile First Fold) */}
             <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 lg:hidden">
               <button
                 type="button"
@@ -194,22 +236,27 @@ export default function AuthScreen() {
               </button>
             </div>
 
-            {/* 4 Feature Cards (shown below fold on mobile, right in left-column on desktop) */}
+            {/* 4 Feature Cards with Uploaded Images */}
             <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {FEATURES.map(({ icon: Icon, title, desc, accent }) => (
+              {FEATURES.map(({ image, alt, title, desc }) => (
                 <div
                   key={title}
-                  className="rounded-2xl bg-white border border-slate-200/80 p-4 shadow-sm hover:shadow-md transition min-w-0"
+                  className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition min-w-0 flex flex-col"
                 >
-                  <div
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center mb-3 ${accent}`}
-                  >
-                    <Icon className="w-5 h-5" />
+                  <div className="w-full h-36 bg-slate-100 overflow-hidden">
+                    <img
+                      src={image}
+                      alt={alt}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
                   </div>
-                  <h2 className="text-sm font-bold text-teal-950">{title}</h2>
-                  <p className="mt-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                    {desc}
-                  </p>
+                  <div className="p-4 flex-1">
+                    <h2 className="text-sm font-bold text-teal-950">{title}</h2>
+                    <p className="mt-1 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                      {desc}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -356,12 +403,12 @@ export default function AuthScreen() {
                       <input
                         id="auth-password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
+                        placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                         required
-                        minLength={6}
+                        minLength={mode === 'signup' ? 8 : undefined}
                         className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 pr-12 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 transition"
                       />
                       <button
@@ -379,9 +426,42 @@ export default function AuthScreen() {
                     </div>
                     {mode === 'signup' && (
                       <p className="text-[11px] text-slate-500 mt-1">
-                        Minimum 6 characters required.
+                        Minimum 8 characters required.
                       </p>
                     )}
+                  </div>
+                )}
+
+                {mode === 'signup' && (
+                  <div className="space-y-2 pt-1">
+                    <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={acceptedTerms}
+                        onChange={(e) => setAcceptedTerms(e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                      />
+                      <span>
+                        Main SnapManch ki{' '}
+                        <a href="/terms" className="font-semibold text-teal-700 hover:underline">
+                          Terms
+                        </a>{' '}
+                        aur{' '}
+                        <a href="/privacy" className="font-semibold text-teal-700 hover:underline">
+                          Privacy Policy
+                        </a>{' '}
+                        se sahmat hoon.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={confirmedAge}
+                        onChange={(e) => setConfirmedAge(e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                      />
+                      <span>Main confirm karta/karti hoon ki meri umar 13 saal ya usse zyada hai.</span>
+                    </label>
                   </div>
                 )}
 
@@ -411,20 +491,6 @@ export default function AuthScreen() {
                       ? 'Join SnapManch'
                       : 'Send reset link'}
                 </button>
-
-                {mode === 'signup' && (
-                  <p className="text-[11px] text-slate-500 text-center leading-relaxed">
-                    Sign up karke aap hamari{' '}
-                    <a href="/terms" className="font-semibold text-teal-700 hover:underline">
-                      Terms
-                    </a>{' '}
-                    aur{' '}
-                    <a href="/privacy" className="font-semibold text-teal-700 hover:underline">
-                      Privacy Policy
-                    </a>{' '}
-                    se sahmat hote hain.
-                  </p>
-                )}
               </form>
 
               <div className="mt-5 pt-4 border-t border-slate-100 text-center text-sm text-slate-600">
