@@ -18,6 +18,7 @@ import type { Sanstha } from '@/lib/types';
 
 type Tab = 'home' | 'help' | 'profile';
 type LegalSection = 'privacy' | 'terms' | 'about' | 'contact' | 'help';
+type AuthRoute = 'signup' | 'login' | null;
 
 function getLegalRouteFromPath(): LegalSection | null {
   if (typeof window === 'undefined') return null;
@@ -27,6 +28,14 @@ function getLegalRouteFromPath(): LegalSection | null {
   if (path === '/about') return 'about';
   if (path === '/contact') return 'contact';
   if (path === '/help') return 'help';
+  return null;
+}
+
+function getAuthRouteFromPath(): AuthRoute {
+  if (typeof window === 'undefined') return null;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/signup' || path === '/register') return 'signup';
+  if (path === '/login' || path === '/signin') return 'login';
   return null;
 }
 
@@ -42,6 +51,7 @@ function Shell() {
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [legalRoute, setLegalRoute] = useState<LegalSection | null>(() => getLegalRouteFromPath());
+  const [authRoute, setAuthRoute] = useState<AuthRoute>(() => getAuthRouteFromPath());
   const toastTimerRef = useRef<number | null>(null);
 
   const currentUserId = session?.user?.id ?? null;
@@ -61,7 +71,10 @@ function Shell() {
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setLegalRoute(getLegalRouteFromPath());
+    const onPopState = () => {
+      setLegalRoute(getLegalRouteFromPath());
+      setAuthRoute(getAuthRouteFromPath());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -145,7 +158,52 @@ function Shell() {
     );
   }
 
-  if (!session) return <AuthScreen />;
+  if (!session) {
+    const currentPath =
+      typeof window !== 'undefined'
+        ? window.location.pathname.replace(/\/+$/, '').toLowerCase()
+        : '/';
+    const isKnownAuthOrRoot =
+      currentPath === '' ||
+      currentPath === '/' ||
+      authRoute === 'signup' ||
+      authRoute === 'login';
+
+    if (!isKnownAuthOrRoot) {
+      return (
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4">
+          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-4 shadow-sm">
+            <h1 className="text-xl font-bold text-teal-950">Page nahi mila</h1>
+            <p className="text-sm text-slate-600">
+              Yeh link SnapManch par maujood nahi hai. Homepage par jaayein ya naya account banayein.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <a
+                href="/"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-slate-100 transition"
+              >
+                Homepage
+              </a>
+              <a
+                href="/signup"
+                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 transition"
+              >
+                Join / Sign Up
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const AuthComponent = AuthScreen as unknown as (props: {
+      initialMode?: 'login' | 'signup';
+      mode?: 'login' | 'signup';
+    }) => JSX.Element;
+
+    const initialMode = authRoute === 'signup' ? 'signup' : 'login';
+    return <AuthComponent initialMode={initialMode} mode={initialMode} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] max-w-lg mx-auto relative overflow-x-hidden">
