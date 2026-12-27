@@ -126,13 +126,14 @@ function Shell() {
       <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] flex flex-col">
         <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-            <a href="/" className="flex items-center gap-2 shrink-0">
+            <a href="/" className="notranslate flex items-center gap-2 shrink-0" translate="no">
               <Logo size={24} withWordmark />
             </a>
             <button
               type="button"
               onClick={closeLegalPage}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-teal-900 dark:text-teal-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+              className="notranslate rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-teal-900 dark:text-teal-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+              translate="no"
             >
               Back to SnapManch
             </button>
@@ -210,15 +211,18 @@ function Shell() {
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0b1220] max-w-lg mx-auto relative overflow-x-hidden">
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111a2c]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div
-          className={`flex items-center justify-between px-2 sm:px-3 gap-1.5 min-w-0 w-full snapmanch-header ${
+          className={`flex items-center justify-between px-3 gap-2 min-w-0 w-full snapmanch-header ${
             buzurg ? 'py-3' : 'py-2'
           }`}
         >
-          <div className="min-w-0 shrink-0">
-            <Logo size={20} withWordmark />
+          {/* Left: Logo balanced with flex-1 + notranslate */}
+          <div className="notranslate flex-1 min-w-0 flex items-center" translate="no">
+            <Logo size={22} withWordmark />
           </div>
-          <div className="flex items-center gap-1 shrink-0 overflow-visible snapmanch-header-actions">
-            <div className="shrink-0 overflow-visible [&_select]:!w-[96px] [&_select]:!min-w-[96px] [&_select]:!max-w-[96px] [&_select]:!px-2">
+
+          {/* Right: Compact, protected action controls */}
+          <div className="flex items-center gap-1.5 shrink-0 snapmanch-header-actions">
+            <div className="min-w-0 max-w-[104px] overflow-hidden">
               <GoogleTranslate />
             </div>
             <button
@@ -226,7 +230,8 @@ function Shell() {
               onClick={() => setBuzurg(!buzurg)}
               aria-pressed={buzurg}
               title={t('buzurgMode')}
-              className={`rounded-full px-1.5 py-1 text-[10px] font-bold transition border shrink-0 whitespace-nowrap ${
+              translate="no"
+              className={`notranslate rounded-full px-2 py-1 text-[10px] font-bold transition border shrink-0 whitespace-nowrap ${
                 buzurg
                   ? 'bg-amber-500 border-amber-500 text-white'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -238,7 +243,8 @@ function Shell() {
               type="button"
               onClick={() => setShowNotifications(true)}
               aria-label={t('notifications')}
-              className="relative p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              translate="no"
+              className="notranslate relative p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
               <Bell className="w-4 h-4 text-teal-900 dark:text-teal-200" />
               {unreadCount > 0 && (
@@ -252,7 +258,8 @@ function Shell() {
               onClick={() => setShowCreate(true)}
               aria-label={t('newPost')}
               title={t('newPost')}
-              className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              translate="no"
+              className="notranslate p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
             >
               <Camera className="w-4 h-4 text-teal-900 dark:text-teal-200" />
             </button>
@@ -304,7 +311,10 @@ function Shell() {
             <ProfileScreen viewingUserId={viewingUserId} onToast={showToast} />
           )}
 
-          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#111a2c] border-t border-slate-200 dark:border-slate-800">
+          <nav
+            className="notranslate fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#111a2c] border-t border-slate-200 dark:border-slate-800"
+            translate="no"
+          >
             <div className="max-w-lg mx-auto flex items-center justify-around py-1.5">
               <button
                 type="button"
