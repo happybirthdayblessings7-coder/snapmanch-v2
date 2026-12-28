@@ -22,25 +22,25 @@ const FEATURES = [
     image: '/time-capsule.png',
     alt: 'Time Capsule',
     title: 'Time Capsule',
-    desc: 'Aaj ki photo band karo, khulegi usi din jo tum chuno. Janamdin, shaadi, ya saalon baad.',
+    desc: 'Seal a photo today and unlock it on the date you choose — birthdays, weddings, or years from now.',
   },
   {
     image: '/family-community.png',
     alt: 'Family & Community',
     title: 'Family & Community',
-    desc: 'Apne parivaar aur community ka apna group, sirf apno ke liye.',
+    desc: 'A private space for your family and community, shared only with the people who matter.',
   },
   {
     image: '/local-help.png',
     alt: 'Local Help',
     title: 'Local Help',
-    desc: 'Apne sheher mein madad chahiye? Yahan maango, yahin ke log jawab denge.',
+    desc: 'Need help in your city? Ask here and get answers from people nearby.',
   },
   {
     image: '/privacy.png',
     alt: 'Privacy in Your Hands',
     title: 'Privacy in Your Hands',
-    desc: 'Har post tum tay karo: sabko dikhe, community ko, ya sirf family ko.',
+    desc: 'You control every post: share it with everyone, your community, or only your family.',
   },
 ];
 
@@ -105,7 +105,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
       const msg =
         err instanceof Error
           ? err.message
-          : 'Google login abhi connect nahi ho paaya. Dobara koshish karein.';
+          : 'Could not connect to Google sign-in right now. Please try again.';
       setError(msg);
       setGoogleBusy(false);
     }
@@ -120,7 +120,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
     try {
       const cleanEmail = email.trim();
       if (!cleanEmail) {
-        throw new Error('Kripya apna email address daalein.');
+        throw new Error('Please enter your email address.');
       }
 
       if (mode === 'forgot') {
@@ -128,7 +128,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
           redirectTo: `${window.location.origin}/`,
         });
         if (resetError) throw resetError;
-        setNotice('Password reset link bhej diya hai. Kripya apna email inbox check karein.');
+        setNotice('Password reset link sent. Please check your email inbox.');
         return;
       }
 
@@ -136,20 +136,20 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
         const cleanUsername = username.trim().toLowerCase();
         if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
           throw new Error(
-            'Username 3-20 characters ka hona chahiye (sirf letters, numbers ya underscore _).'
+            'Username must be 3–20 characters (letters, numbers, or underscore _ only).'
           );
         }
         if (!displayName.trim()) {
-          throw new Error('Kripya apna poora naam daalein.');
+          throw new Error('Please enter your full name.');
         }
         if (password.length < 8) {
-          throw new Error('Password kam se kam 8 characters ka hona chahiye.');
+          throw new Error('Password must be at least 8 characters long.');
         }
         if (!acceptedTerms) {
-          throw new Error('Sign up karne ke liye Terms & Privacy Policy ko tick karein.');
+          throw new Error('Please agree to the Terms & Privacy Policy to sign up.');
         }
         if (!confirmedAge) {
-          throw new Error('Kripya confirm karein ki aapki umar 13 saal ya usse zyada hai.');
+          throw new Error('Please confirm that you are 13 years of age or older.');
         }
 
         const { data: dup, error: dupError } = await supabase
@@ -158,7 +158,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
           .filter('username', 'ilike', cleanUsername)
           .maybeSingle();
         if (dupError) throw dupError;
-        if (dup) throw new Error('Yeh username pehle se liya ja chuka hai. Koi doosra try karein.');
+        if (dup) throw new Error('This username is already taken. Please try another one.');
 
         const { error: signUpError } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -198,7 +198,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
         });
         if (signInError) {
           if (signInError.message.toLowerCase().includes('invalid login credentials')) {
-            throw new Error('Email ya password galat hai. Dobara check karein.');
+            throw new Error('Incorrect email or password. Please check and try again.');
           }
           throw signInError;
         }
@@ -209,7 +209,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
           ? err.message
           : typeof err === 'string'
             ? err
-            : JSON.stringify(err, null, 2) || 'Kuch galat ho gaya. Dobara koshish karein.';
+            : JSON.stringify(err, null, 2) || 'Something went wrong. Please try again.';
       setError(msg);
     } finally {
       setBusy(false);
@@ -246,10 +246,10 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   {mode === 'login'
-                    ? 'Apne account mein wapas aao aur apno se judo.'
+                    ? 'Welcome back — connect with your people.'
                     : mode === 'signup'
-                      ? 'Free hai, hamesha ke liye.'
-                      : 'Apna registered email daalo, reset link bhej denge.'}
+                      ? 'Free forever.'
+                      : 'Enter your registered email and we will send you a reset link.'}
                 </p>
               </div>
 
@@ -291,7 +291,9 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                       <div className="w-full border-t border-slate-200" />
                     </div>
                     <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
-                      <span className="bg-white px-2 text-slate-400 font-semibold">ya email se</span>
+                      <span className="bg-white px-2 text-slate-400 font-semibold">
+                        or with email
+                      </span>
                     </div>
                   </div>
                 </>
@@ -439,15 +441,15 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                         className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-500"
                       />
                       <span>
-                        Main SnapManch ki{' '}
+                        I agree to SnapManch&apos;s{' '}
                         <a href="/terms" className="font-semibold text-teal-700 hover:underline">
                           Terms
                         </a>{' '}
-                        aur{' '}
+                        and{' '}
                         <a href="/privacy" className="font-semibold text-teal-700 hover:underline">
                           Privacy Policy
-                        </a>{' '}
-                        se sahmat hoon.
+                        </a>
+                        .
                       </span>
                     </label>
                     <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
@@ -457,7 +459,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                         onChange={(e) => setConfirmedAge(e.target.checked)}
                         className="mt-0.5 rounded border-slate-300 text-teal-700 focus:ring-teal-500"
                       />
-                      <span>Main confirm karta/karti hoon ki meri umar 13 saal ya usse zyada hai.</span>
+                      <span>I confirm that I am 13 years of age or older.</span>
                     </label>
                   </div>
                 )}
@@ -504,13 +506,13 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
                   </p>
                 ) : (
                   <p>
-                    Pehle se account hai?{' '}
+                    Already have an account?{' '}
                     <button
                       type="button"
                       onClick={() => focusAuthForm('login')}
                       className="font-semibold text-teal-700 hover:text-teal-800 py-1 px-1"
                     >
-                      Log in karo
+                      Log in
                     </button>
                   </p>
                 )}
@@ -519,7 +521,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
 
             <p className="mt-4 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5 lg:hidden">
               <Camera className="w-3.5 h-3.5 text-teal-600" />
-              Free hai, hamesha ke liye
+              Free forever
             </p>
           </section>
 
@@ -540,8 +542,8 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
               Apne log, apna manch.
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl text-center lg:text-left mx-auto lg:mx-0">
-              SnapManch par apni family, community aur sheher ke logon se judo — photo share karo,
-              madad maango, aur yaadein Time Capsule mein band karke rakho.
+              Connect with your family, community, and city — share photos, ask for local help, and
+              lock memories inside a Time Capsule.
             </p>
 
             {/* 4 Feature Cards with Uploaded Images */}
@@ -573,7 +575,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
             <div className="hidden lg:flex items-center gap-4 mt-6">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5">
                 <Camera className="w-3.5 h-3.5 text-teal-700" />
-                Free hai, hamesha ke liye
+                Free forever
               </span>
               <button
                 type="button"
@@ -592,7 +594,7 @@ export default function AuthScreen({ initialMode, mode: modeProp }: AuthScreenPr
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <p className="flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5 text-teal-600" />
-            <span>SnapManch — Free hai, hamesha ke liye</span>
+            <span>SnapManch — Free forever</span>
           </p>
           <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <a href="/privacy" className="hover:text-teal-800 font-medium transition">
